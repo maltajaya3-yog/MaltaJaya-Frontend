@@ -1,0 +1,468 @@
+import { useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { useResource } from '../hooks/useResource';
+import { api } from '../services/api';
+import { todayISO } from '../lib/date';
+import { angka, rupiah } from '../lib/format';
+import { cleanText, isIntInRange, PHONE_PATTERN } from '../lib/validate';
+import {
+  AsyncContent,
+  Button,
+  ButtonLink,
+  Card,
+  Field,
+  Input,
+  invalidProps,
+  Modal,
+  Notice,
+  PageHeader,
+  Select,
+  Textarea,
+} from '../components/ui';
+
+let lineSeq = 0;
+const newLine = () => ({ key: ++lineSeq, kode: '', qty: '' });
+
+function TokoBaruModal({ onClose, onCreated }) {
+  const toast = useToast();
+  const [form, setForm] = useState({ nama: '', kota: '', telepon: '' });
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    e.stopPropagation(); // jangan ikut men-submit form nota
+    const errs = {};
+    if (!cleanText(form.nama, 80)) errs.nama = 'Nama toko wajib diisi.';
+    if (!cleanText(form.kota, 40)) errs.kota = 'Kota wajib diisi.';
+    if (form.telepon && !PHONE_PATTERN.test(form.telepon.trim())) errs.telepon = 'Nomor telepon tidak valid.';
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    setSaving(true);
+    try {
+      const toko = await toast.promise(api.toko.create(form), { loading: 'Menyimpan toko…', success: 'Toko rekanan ditambahkan.' });
+      onCreated(toko);
+    } catch (err) {
+      if (err.details?.field) setErrors({ [err.details.field]: err.message });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="sm"
+      title="Tambah toko rekanan"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Batal
+          </Button>
+          <Button type="submit" form="toko-form" loading={saving}>
+            Simpan toko
+          </Button>
+        </>
+      }
+    >
+      <form id="toko-form" onSubmit={onSubmit} noValidate className="space-y-4">
+        <Field label="Nama toko" htmlFor="t-nama" error={errors.nama} required>
+          <Input id="t-nama" value={form.nama} maxLength={80} onChange={(e) => setForm({ ...form, nama: e.target.value })} {...invalidProps('t-nama', errors.nama)} />
+        </Field>
+        <Field label="Kota" htmlFor="t-kota" error={errors.kota} required>
+          <Input id="t-kota" value={form.kota} maxLength={40} onChange={(e) => setForm({ ...form, kota: e.target.value })} {...invalidProps('t-kota', errors.kota)} />
+        </Field>
+        <Field label="Telepon" htmlFor="t-telp" error={errors.telepon}>
+          <Input id="t-telp" type="tel" value={form.telepon} maxLength={20} onChange={(e) => setForm({ ...form, telepon: e.target.value })} {...invalidProps('t-telp', errors.telepon)} />
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
+function NotaForm({ patung, tokoAwal }) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const today = todayISO();
+
+  const [toko, setToko] = useState(tokoAwal);
+  const [tipe, setTipe] = useState('toko');
+  const [tokoId, setTokoId] = useState('');
+  const [pelanggan, setPelanggan] = useState('');
+  const [tanggal, setTanggal] = useState(today);
+  const [metode, setMetode] = useState('tempo');
+  const [tempoHari, setTempoHari] = useState('60');
+  const [catatan, setCatatan] = useState('');
+  const [lines, setLines] = useState(() => [newLine()]);
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [konfirmasi, setKonfirmasi] = useState(null);
+  const [tokoModal, setTokoModal] = useState(false);
+  const kodeRefs = useRef(new Map());
+
+  const byKode = useMemo(() => new Map(patung.map((p) => [p.kode, p])), [patung]);
+
+  const rows = lines.map((l) => {
+    const kode = l.kode.trim().toUpperCase();
+    const p = byKode.get(kode) ?? null;
+    const qty = isIntInRange(l.qty, 1, 10_000) ? Number(l.qty) : 0;
+    return { ...l, kodeNorm: kode, patung: p, qtyNum: qty, kurang: p && qty > p.stok ? qty - p.stok : 0 };
+  });
+  const total = rows.reduce((s, r) => s + (r.patung ? r.patung.harga * r.qtyNum : 0), 0);
+  const adaKekurangan = rows.some((r) => r.kurang > 0);
+
+  function updateLine(key, patch) {
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  }
+
+  function addLine() {
+    const l = newLine();
+    setLines((ls) => [...ls, l]);
+    requestAnimationFrame(() => kodeRefs.current.get(l.key)?.focus());
+  }
+
+  function removeLine(key) {
+    setLines((ls) => (ls.length === 1 ? [newLine()] : ls.filter((l) => l.key !== key)));
+  }
+
+  function validate() {
+    const e = {};
+    if (!tanggal || tanggal > today) e.tanggal = 'Tanggal tidak boleh di masa depan.';
+    if (tipe === 'toko' && !tokoId) e.tokoId = 'Pilih toko rekanan.';
+    if (tipe === 'umum' && !cleanText(pelanggan, 80)) e.pelanggan = 'Isi nama pelanggan.';
+    if (metode === 'tempo' && !isIntInRange(tempoHari, 7, 180)) e.tempoHari = 'Tempo 7–180 hari.';
+    const filled = rows.filter((r) => r.kodeNorm || r.qty);
+    if (filled.length === 0) e.items = 'Tambahkan minimal satu barang.';
+    filled.forEach((r) => {
+      if (!r.patung) e[`kode-${r.key}`] = 'Kode tidak ditemukan.';
+      if (!r.qtyNum) e[`qty-${r.key}`] = 'Isi jumlah.';
+    });
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  }
+
+  async function submit(kekuranganKeProduksi) {
+    setSaving(true);
+    try {
+      const payload = {
+        tanggal,
+        tokoId: tipe === 'toko' ? tokoId : null,
+        pelanggan: tipe === 'umum' ? pelanggan : null,
+        metode,
+        tempoHari: Number(tempoHari),
+        catatan,
+        items: rows.filter((r) => r.patung && r.qtyNum).map((r) => ({ kode: r.kodeNorm, qty: r.qtyNum })),
+        kekuranganKeProduksi,
+      };
+      const res = await toast.promise(api.nota.create(payload), {
+        loading: 'Menyimpan nota dan memotong stok…',
+        success: (r) =>
+          r.kebutuhan.length
+            ? `Nota ${r.nota.no} tersimpan. ${r.kebutuhan.length} kekurangan dicatat sebagai kebutuhan produksi.`
+            : `Nota ${r.nota.no} tersimpan. Stok sudah dipotong.`,
+      });
+      navigate(`/nota/${res.nota.id}`, { replace: true });
+    } catch {
+      setKonfirmasi(null);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function onSubmit(e) {
+    e.preventDefault();
+    if (!validate()) {
+      toast.error('Periksa kembali isian yang ditandai.');
+      return;
+    }
+    if (adaKekurangan) {
+      setKonfirmasi(rows.filter((r) => r.kurang > 0));
+      return;
+    }
+    submit(false);
+  }
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <datalist id="daftar-kode">
+        {patung.map((p) => (
+          <option key={p.kode} value={p.kode}>
+            {p.nama} {p.ukuran} · stok {p.stok}
+          </option>
+        ))}
+      </datalist>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Pembeli" className="lg:col-span-2" bodyClassName="grid gap-4 p-4 sm:grid-cols-2">
+          <fieldset className="sm:col-span-2">
+            <legend className="mb-1 text-sm font-medium text-slate-700">Jenis pembeli</legend>
+            <div className="inline-flex rounded-md border border-slate-300 p-0.5">
+              {[
+                ['toko', 'Toko rekanan'],
+                ['umum', 'Perorangan / gereja'],
+              ].map(([v, label]) => (
+                <label key={v} className={`cursor-pointer rounded px-3 py-1.5 text-sm ${tipe === v ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+                  <input
+                    type="radio"
+                    name="tipe"
+                    value={v}
+                    checked={tipe === v}
+                    onChange={() => {
+                      setTipe(v);
+                      if (v === 'umum') setMetode('tunai');
+                    }}
+                    className="sr-only"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          {tipe === 'toko' ? (
+            <Field label="Toko" htmlFor="n-toko" error={errors.tokoId} required className="sm:col-span-2">
+              <div className="flex gap-2">
+                <Select id="n-toko" value={tokoId} onChange={(e) => setTokoId(e.target.value)} {...invalidProps('n-toko', errors.tokoId)}>
+                  <option value="">Pilih toko…</option>
+                  {toko.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.nama} — {t.kota}
+                    </option>
+                  ))}
+                </Select>
+                {can('toko.create') && (
+                  <Button variant="secondary" onClick={() => setTokoModal(true)}>
+                    <Plus className="size-4" aria-hidden="true" /> Toko baru
+                  </Button>
+                )}
+              </div>
+            </Field>
+          ) : (
+            <Field label="Nama pelanggan" htmlFor="n-pelanggan" error={errors.pelanggan} required className="sm:col-span-2">
+              <Input id="n-pelanggan" value={pelanggan} maxLength={80} onChange={(e) => setPelanggan(e.target.value)} placeholder="Mis. Paroki Santo Yusup" {...invalidProps('n-pelanggan', errors.pelanggan)} />
+            </Field>
+          )}
+        </Card>
+
+        <Card title="Nota" bodyClassName="space-y-4 p-4">
+          <Field label="Tanggal" htmlFor="n-tanggal" error={errors.tanggal} required>
+            <Input id="n-tanggal" type="date" max={today} value={tanggal} onChange={(e) => setTanggal(e.target.value)} {...invalidProps('n-tanggal', errors.tanggal)} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Pembayaran" htmlFor="n-metode">
+              <Select id="n-metode" value={metode} onChange={(e) => setMetode(e.target.value)}>
+                <option value="tunai">Tunai</option>
+                <option value="tempo" disabled={tipe === 'umum'}>
+                  Tempo
+                </option>
+              </Select>
+            </Field>
+            {metode === 'tempo' && (
+              <Field label="Tempo (hari)" htmlFor="n-tempo" error={errors.tempoHari}>
+                <Input id="n-tempo" type="number" inputMode="numeric" min={7} max={180} value={tempoHari} onChange={(e) => setTempoHari(e.target.value)} {...invalidProps('n-tempo', errors.tempoHari)} />
+              </Field>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      <Card title="Barang" bodyClassName="p-0">
+        <div className="hidden grid-cols-[8rem_1fr_6rem_8rem_8rem_2.5rem] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium tracking-wide text-slate-500 uppercase md:grid">
+          <span>Kode</span>
+          <span>Nama barang</span>
+          <span className="text-right">Jumlah</span>
+          <span className="text-right">Harga</span>
+          <span className="text-right">Subtotal</span>
+          <span />
+        </div>
+        <ul className="divide-y divide-slate-100">
+          {rows.map((r, idx) => {
+            const kodeErr = errors[`kode-${r.key}`] && !r.patung ? errors[`kode-${r.key}`] : null;
+            const qtyErr = errors[`qty-${r.key}`] && !r.qtyNum ? errors[`qty-${r.key}`] : null;
+            return (
+              <li key={r.key} className={`grid grid-cols-2 gap-x-3 gap-y-2 px-4 py-3 md:grid-cols-[8rem_1fr_6rem_8rem_8rem_2.5rem] md:items-start ${r.kurang ? 'bg-red-50/60' : ''}`}>
+                <div>
+                  <label htmlFor={`kode-${r.key}`} className="mb-1 block text-xs text-slate-500 md:sr-only">
+                    Kode barang {idx + 1}
+                  </label>
+                  <Input
+                    id={`kode-${r.key}`}
+                    ref={(el) => (el ? kodeRefs.current.set(r.key, el) : kodeRefs.current.delete(r.key))}
+                    list="daftar-kode"
+                    value={r.kode}
+                    maxLength={10}
+                    autoComplete="off"
+                    placeholder="P-001"
+                    className="font-mono uppercase"
+                    onChange={(e) => updateLine(r.key, { kode: e.target.value })}
+                    {...invalidProps(`kode-${r.key}`, kodeErr)}
+                  />
+                  {kodeErr && (
+                    <p id={`kode-${r.key}-error`} className="mt-1 text-xs text-red-600">
+                      {kodeErr}
+                    </p>
+                  )}
+                </div>
+                <div className="col-span-2 row-start-2 text-sm md:col-span-1 md:row-start-auto md:pt-2">
+                  {r.patung ? (
+                    <>
+                      <p className="text-slate-900">
+                        {r.patung.nama} <span className="text-slate-500">{r.patung.ukuran}</span>
+                      </p>
+                      <p className={`text-xs ${r.kurang ? 'font-medium text-red-700' : 'text-slate-500'}`}>
+                        Stok tersedia: {angka(r.patung.stok)}
+                        {r.kurang > 0 && ` · kurang ${angka(r.kurang)}`}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-slate-400">{r.kodeNorm.length >= 5 ? 'Kode tidak ditemukan' : 'Ketik kode untuk mengisi detail'}</p>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor={`qty-${r.key}`} className="mb-1 block text-xs text-slate-500 md:sr-only">
+                    Jumlah barang {idx + 1}
+                  </label>
+                  <Input
+                    id={`qty-${r.key}`}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    value={r.qty}
+                    className="text-right"
+                    onChange={(e) => updateLine(r.key, { qty: e.target.value })}
+                    {...invalidProps(`qty-${r.key}`, qtyErr)}
+                  />
+                  {qtyErr && (
+                    <p id={`qty-${r.key}-error`} className="mt-1 text-xs text-red-600">
+                      {qtyErr}
+                    </p>
+                  )}
+                </div>
+                <p className="hidden pt-2 text-right text-sm tabular-nums text-slate-600 md:block">{r.patung ? rupiah(r.patung.harga) : '–'}</p>
+                <p className="col-span-2 text-right text-sm font-medium tabular-nums md:col-span-1 md:pt-2">
+                  <span className="mr-2 text-xs font-normal text-slate-500 md:hidden">Subtotal</span>
+                  {r.patung && r.qtyNum ? rupiah(r.patung.harga * r.qtyNum) : '–'}
+                </p>
+                <div className="col-start-2 row-start-1 flex justify-end md:col-start-auto md:row-start-auto md:pt-0.5">
+                  <Button variant="ghost" size="sm" onClick={() => removeLine(r.key)} aria-label={`Hapus baris ${idx + 1}`}>
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <Button variant="secondary" size="sm" onClick={addLine}>
+            <Plus className="size-4" aria-hidden="true" /> Tambah baris
+          </Button>
+          <div className="text-right">
+            <p className="text-xs text-slate-500">Total</p>
+            <p className="text-lg font-semibold tabular-nums">{rupiah(total)}</p>
+          </div>
+        </div>
+        {errors.items && <p className="px-4 pb-3 text-sm text-red-600">{errors.items}</p>}
+      </Card>
+
+      {adaKekurangan && (
+        <Notice tone="warning">
+          <span className="inline-flex items-start gap-2">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            Ada barang yang jumlahnya melebihi stok. Saat disimpan, Anda bisa mengirim jumlah yang tersedia dulu dan mencatat kekurangannya sebagai kebutuhan produksi.
+          </span>
+        </Notice>
+      )}
+
+      <Card bodyClassName="p-4">
+        <Field label="Catatan (opsional)" htmlFor="n-catatan" hint="Tampil di nota cetak untuk bagian packing.">
+          <Textarea id="n-catatan" value={catatan} maxLength={200} onChange={(e) => setCatatan(e.target.value)} rows={2} />
+        </Field>
+      </Card>
+
+      <div className="flex justify-end gap-2">
+        <ButtonLink to="/nota" variant="secondary">
+          Batal
+        </ButtonLink>
+        <Button type="submit" loading={saving && !konfirmasi}>
+          Simpan nota
+        </Button>
+      </div>
+
+      {konfirmasi && (
+        <Modal
+          open
+          onClose={() => !saving && setKonfirmasi(null)}
+          title="Stok tidak mencukupi"
+          description="Nota akan memuat jumlah yang tersedia. Kekurangan dicatat sebagai kebutuhan produksi dan dikirim menyusul."
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setKonfirmasi(null)} disabled={saving}>
+                Ubah jumlah
+              </Button>
+              <Button onClick={() => submit(true)} loading={saving}>
+                Simpan & catat kekurangan
+              </Button>
+            </>
+          }
+        >
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Barang</th>
+                <th className="num">Diminta</th>
+                <th className="num">Dikirim</th>
+                <th className="num">Ke produksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {konfirmasi.map((r) => (
+                <tr key={r.key}>
+                  <td>
+                    <span className="font-mono text-xs text-slate-500">{r.kodeNorm}</span> {r.patung.nama}
+                  </td>
+                  <td className="num">{r.qtyNum}</td>
+                  <td className="num">{r.patung.stok}</td>
+                  <td className="num font-medium text-red-700">{r.kurang}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Modal>
+      )}
+
+      {tokoModal && (
+        <TokoBaruModal
+          onClose={() => setTokoModal(false)}
+          onCreated={(t) => {
+            setToko((list) => [...list, t]);
+            setTokoId(t.id);
+            setTokoModal(false);
+          }}
+        />
+      )}
+    </form>
+  );
+}
+
+export default function NotaBaru() {
+  const resource = useResource(() => Promise.all([api.patung.list(), api.toko.list()]), []);
+  return (
+    <>
+      <PageHeader
+        title="Buat nota penjualan"
+        description="Ketik kode patung, detail barang terisi otomatis. Stok langsung terpotong saat nota disimpan."
+        actions={
+          <ButtonLink to="/nota" variant="ghost">
+            <ArrowLeft className="size-4" aria-hidden="true" /> Daftar nota
+          </ButtonLink>
+        }
+      />
+      <AsyncContent resource={resource}>{([patung, toko]) => <NotaForm patung={patung} tokoAwal={toko} />}</AsyncContent>
+    </>
+  );
+}
