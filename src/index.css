@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+
+  /* Warna utama: navy, mengikuti referensi desain */
+  --color-brand-50: #eef3fc;
+  --color-brand-100: #dce6f8;
+  --color-brand-200: #bfd0f1;
+  --color-brand-300: #93afe5;
+  --color-brand-400: #6286d6;
+  --color-brand-500: #3f64c4;
+  --color-brand-600: #2d4ea8;
+  --color-brand-700: #223f8f;
+  --color-brand-800: #1d3474;
+  --color-brand-900: #1b2d5e;
+
+  /* Latar aplikasi: abu kebiruan lembut */
+  --color-canvas: #eef2f8;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  body {
+    @apply bg-canvas text-slate-900 antialiased;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04)];
+  }
+  .input {
+    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400;
+    @apply focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none;
+    @apply disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500;
+  }
+  .input[aria-invalid="true"] {
+    @apply border-red-500 focus:border-red-500 focus:ring-red-500/20;
+  }
+  .tbl {
+    @apply w-full text-sm;
+  }
+  .tbl th {
+    @apply border-b border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-medium tracking-wide whitespace-nowrap text-slate-500 uppercase;
+  }
+  .tbl td {
+    @apply border-b border-slate-100 px-3 py-2.5 align-middle;
+  }
+  .tbl tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .tbl .num {
+    @apply text-right tabular-nums whitespace-nowrap;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body {
+    background: #fff;
+  }
+}
