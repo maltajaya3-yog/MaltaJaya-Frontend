@@ -1,0 +1,90 @@
+# Maltajaya — Frontend (prototype)
+
+Prototype antarmuka **Sistem Manajemen Operasional dan Administrasi Internal Maltajaya**
+(Capstone Asah 2026, tim A26-CS197). Dibangun dengan Vite + React + React Router + Tailwind CSS.
+
+> Semua data di aplikasi ini **sintetis** dan dibuat otomatis di browser. Tidak ada data riil Maltajaya di repositori ini.
+
+## Menjalankan
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # build produksi ke dist/
+npm run preview    # menjalankan hasil build (dengan header CSP)
+npx eslint src     # lint
+```
+
+Akun demo (password semua akun: `maltajaya123`):
+
+| Username    | Peran           | Akses                                                     |
+|-------------|-----------------|-----------------------------------------------------------|
+| `owner`     | Owner           | Semua modul                                               |
+| `manajer`   | Manajer         | Semua modul                                               |
+| `inventory` | Inventory       | Stok, nota, toko, pengajuan kebutuhan produksi            |
+| `produksi`  | Produksi        | Lihat stok, kebutuhan produksi, catat batch, perbaikan    |
+| `qc`        | Quality Control | Antrean dan riwayat QC                                    |
+
+Halaman depan publik ada di `/` (pengenalan sistem + tombol masuk). Setelah login, pengguna diarahkan ke dashboard `/beranda`.
+Semua halaman lain wajib login.
+
+Data disimpan di `sessionStorage` (hilang saat tab ditutup). Hapus data situs untuk kembali ke data awal.
+
+## Alur yang sudah berjalan
+
+1. **Nota → stok**: ketik kode patung, detail terisi otomatis; menyimpan nota memotong stok dan mencatat mutasi keluar.
+   Jika stok kurang, nota memuat jumlah yang tersedia dan kekurangannya menjadi *kebutuhan produksi*. Nota bisa dicetak A4 (dengan kolom cek packing).
+2. **Produksi → QC → stok**: batch produksi masuk antrean QC; yang lolos menambah stok, yang belum layak kembali ke produksi.
+3. **Piutang**: nota tempo menjadi piutang per toko, dengan buku debit/kredit/saldo seperti file Excel UMKM. Pembayaran otomatis masuk kas.
+4. **Payroll 2 mingguan**: borongan = patung lolos QC × tarif per patung; gaji tetap = hari kerja × gaji harian. Pembayaran tercatat di kas.
+5. **Kas bulanan**: saldo awal, pemasukan, pengeluaran, saldo akhir; entri manual untuk paket COD, bahan baku, dsb.
+6. **Dasbor & risiko AI**: grafik penjualan/kas/umur piutang, prioritas penagihan, skor risiko per toko dan ringkasan naratif (keduanya masih **simulasi**, lihat di bawah).
+
+## Struktur
+
+```
+src/
+  config/roles.js        Peran & hak akses (sumber yang sama untuk menu dan mock API)
+  services/
+    api.js               MOCK API — padanan endpoint Express /api/v1 (lihat komentar tiap fungsi)
+    domain.js            Aturan bisnis (pindah ke backend saat Express siap)
+    mockDb.js            Generator data sintetis
+    session.js           Penyimpanan sesi
+  context/               AuthContext (login, sesi, hak akses), ToastContext (notifikasi)
+  hooks/                 useResource (muat data), useDebounced
+  components/            UI dasar, layout, grafik, guard route
+  pages/                 Satu file per halaman
+```
+
+## Menyambungkan ke backend Express
+
+Komponen hanya memanggil `api.*` dari `src/services/api.js`. Saat backend siap:
+
+1. Buat instance Axios dengan `baseURL: import.meta.env.VITE_API_BASE_URL` dan `withCredentials: true`.
+2. Ganti isi tiap fungsi `api.*` dengan request ke endpoint yang tertulis di komentarnya. Bentuk respons sudah mengikuti yang dipakai halaman.
+3. Pindahkan logika `domain.js` ke service Express dan jalankan dalam transaksi database (PostgreSQL), terutama pemotongan stok dan pembayaran.
+4. Hapus `mockDb.js`, akun demo di `api.js`, dan daftar akun di halaman login.
+5. Tambahkan origin API ke `connect-src` pada CSP di `vite.config.js` dan `vercel.json`.
+
+Skor risiko (`api.ai.score`) nantinya diteruskan backend ke FastAPI; ringkasan (`api.ai.summarize`) ke API model generatif dengan **data agregat tanpa nama toko**.
+
+## Catatan keamanan
+
+Yang sudah diterapkan di FE:
+
+- Hak akses per peran di menu **dan** di route; mock API juga menolak aksi di luar wewenang (meniru server).
+  Peran diambil dari token yang dikenali "server", jadi mengubah data sesi di browser tidak membuka akses.
+- Validasi input di form dan validasi ulang di lapisan API; batas panjang teks dan rentang angka.
+- Tidak ada `dangerouslySetInnerHTML`; semua teks di-escape oleh React.
+- Redirect setelah login hanya ke path internal (mencegah open redirect).
+- Pesan login gagal tidak membedakan username/password; kunci sementara setelah 5 kali gagal.
+- Sesi kedaluwarsa otomatis (8 jam) dan disimpan di `sessionStorage`, tanpa password.
+- Header keamanan dan CSP ketat untuk build (`vite preview` dan `vercel.json`), tanpa source map produksi.
+- `.env` diabaikan Git; tidak ada secret di kode.
+
+Yang **wajib** dikerjakan di backend (FE tidak bisa menjamin ini):
+
+- Password di-hash dengan bcrypt; akun demo tidak boleh ikut ke produksi.
+- JWT di cookie `httpOnly` + `Secure` + `SameSite`, plus proteksi CSRF bila memakai cookie.
+- Validasi Joi dan pengecekan peran di setiap endpoint; rate limiting login di server.
+- CORS hanya untuk origin frontend; HTTPS.
