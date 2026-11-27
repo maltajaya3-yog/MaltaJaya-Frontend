@@ -51,7 +51,7 @@ function InspectModal({ batch, onClose, onSaved }) {
       open
       onClose={onClose}
       title="Hasil pemeriksaan QC"
-      description={`${batch.id} · ${batch.nama} ${batch.ukuran} · perajin ${batch.perajin}`}
+      description={`${batch.no} · ${batch.nama} ${batch.ukuran} · perajin ${batch.perajin}`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -118,7 +118,7 @@ export default function QualityControl() {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="font-mono text-xs text-slate-500">
-                            {b.id} · {b.kode}
+                            {b.no} · {b.kode}
                           </p>
                           <p className="mt-0.5 font-medium text-slate-900">
                             {b.nama} <span className="font-normal text-slate-500">{b.ukuran}</span>
@@ -173,7 +173,7 @@ export default function QualityControl() {
                         {riwayat.map((l) => (
                           <tr key={l.id}>
                             <td className="whitespace-nowrap">{tanggal(l.tanggal)}</td>
-                            <td className="font-mono text-xs">{l.batchId}</td>
+                            <td className="font-mono text-xs">{l.batchNo}</td>
                             <td>{l.nama}</td>
                             <td className="whitespace-nowrap text-slate-600">{l.perajin}</td>
                             <td className="num font-medium text-emerald-700">{l.lolos || '–'}</td>

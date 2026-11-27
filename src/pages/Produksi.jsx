@@ -200,7 +200,7 @@ function RepairModal({ batch, onClose, onSaved }) {
       onClose={onClose}
       size="sm"
       title="Selesai diperbaiki"
-      description={`${batch.id} · ${batch.nama} ${batch.ukuran}`}
+      description={`${batch.no} · ${batch.nama} ${batch.ukuran}`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -252,7 +252,7 @@ function KebutuhanTab({ data, canCreate, canProduce, onStart, onCreate }) {
             <tbody>
               {data.map((k) => (
                 <tr key={k.id}>
-                  <td className="font-mono text-xs">{k.id}</td>
+                  <td className="font-mono text-xs">{k.no}</td>
                   <td className="whitespace-nowrap">{tanggal(k.tanggal)}</td>
                   <td>
                     <span className="font-mono text-xs text-slate-500">{k.kode}</span> {k.nama} {k.ukuran}
@@ -261,7 +261,7 @@ function KebutuhanTab({ data, canCreate, canProduce, onStart, onCreate }) {
                   <td className="text-slate-600">{k.sumber === 'nota' ? `Kekurangan ${k.ref}` : k.ref || 'Pengajuan manual'}</td>
                   <td>
                     <KebutuhanStatus status={k.status} />
-                    {k.batchId && <span className="ml-1.5 font-mono text-xs text-slate-500">{k.batchId}</span>}
+                    {k.batchNo && <span className="ml-1.5 font-mono text-xs text-slate-500">{k.batchNo}</span>}
                   </td>
                   {canProduce && (
                     <td>
@@ -369,7 +369,7 @@ export default function Produksi() {
   const [tab, setTab] = useState('kebutuhan');
   const [modal, setModal] = useState(null); // { type, payload }
   const resource = useResource(
-    () => Promise.all([api.produksi.kebutuhan(), api.produksi.batches(), api.patung.list(), api.produksi.perajin()]),
+    () => Promise.all([api.produksi.kebutuhan(), api.produksi.batches(), api.katalogMock.list(), api.produksi.perajin()]),
     [],
   );
 

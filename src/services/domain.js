@@ -6,9 +6,19 @@ import { addDays, diffDays, periodFromKey } from '../lib/date';
 
 export const TEMPO_DEFAULT_HARI = 60;
 
-export function nextId(db, key, prefix, width = 4) {
+/**
+ * ID data = UUID acak (sama seperti kolom `id UUID` di backend), supaya URL seperti
+ * /nota/:id tidak bisa ditebak dengan menaikkan angka. Penghitung `db.seq[key]` tetap
+ * dinaikkan untuk nomor yang dibaca manusia (lihat nextNo).
+ */
+export function nextId(db, key) {
   db.seq[key] = (db.seq[key] ?? 0) + 1;
-  return `${prefix}${String(db.seq[key]).padStart(width, '0')}`;
+  return crypto.randomUUID();
+}
+
+/** Nomor urut untuk ditampilkan (mis. PR0012), dipakai bersama nextId pada data yang sama. */
+export function currentNo(db, key, prefix, width = 4) {
+  return `${prefix}${String(db.seq[key] ?? 0).padStart(width, '0')}`;
 }
 
 export function findPatung(db, kode) {
@@ -32,7 +42,7 @@ export function applyStock(db, { kode, delta, jenis, tanggal, ref = null, ketera
   }
   p.stok = after;
   db.mutasi.push({
-    id: nextId(db, 'mutasi', 'MT', 5),
+    id: nextId(db, 'mutasi'),
     tanggal,
     kode,
     jenis,
@@ -46,7 +56,7 @@ export function applyStock(db, { kode, delta, jenis, tanggal, ref = null, ketera
 
 export function addKas(db, { tanggal, jenis, kategori, uraian, jumlah, ref = null, otomatis = true, oleh }) {
   const entry = {
-    id: nextId(db, 'kas', 'KS', 5),
+    id: nextId(db, 'kas'),
     tanggal,
     jenis,
     kategori,
@@ -98,7 +108,7 @@ export function createNota(db, { tanggal, tokoId, pelanggan, items, metode, temp
     throw new ApiError(409, 'Tidak ada item yang bisa dikirim karena stok kosong. Ajukan kebutuhan produksi dari menu Produksi.');
   }
 
-  const id = nextId(db, 'nota', 'N', 5);
+  const id = nextId(db, 'nota');
   const no = `MJ/${tanggal.slice(0, 4)}/${tanggal.slice(5, 7)}/${String(db.seq.nota).padStart(4, '0')}`;
   const total = lines.reduce((s, l) => s + l.subtotal, 0);
   const nota = {
@@ -151,7 +161,7 @@ export function recordPayment(db, { notaId, jumlah, tanggal, catatan, oleh }) {
 
   nota.dibayar += jumlah;
   const bayar = {
-    id: nextId(db, 'bayar', 'BY', 5),
+    id: nextId(db, 'bayar'),
     notaId,
     tokoId: nota.tokoId,
     tanggal,
@@ -175,7 +185,8 @@ export function recordPayment(db, { notaId, jumlah, tanggal, catatan, oleh }) {
 export function createKebutuhan(db, { tanggal, kode, qty, sumber, ref = null, oleh }) {
   findPatung(db, kode);
   const k = {
-    id: nextId(db, 'kebutuhan', 'KB', 4),
+    id: nextId(db, 'kebutuhan'),
+    no: currentNo(db, 'kebutuhan', 'KB'),
     tanggal,
     kode,
     qty,
@@ -204,7 +215,8 @@ export function createBatch(db, { tanggal, kode, perajinId, qty, kebutuhanId, ol
   }
 
   const batch = {
-    id: nextId(db, 'batch', 'PR', 4),
+    id: nextId(db, 'batch'),
+    no: currentNo(db, 'batch', 'PR'),
     tanggal,
     kode,
     perajinId,
@@ -219,6 +231,7 @@ export function createBatch(db, { tanggal, kode, perajinId, qty, kebutuhanId, ol
   if (kebutuhan) {
     kebutuhan.status = 'diproses';
     kebutuhan.batchId = batch.id;
+    kebutuhan.batchNo = batch.no;
   }
   return batch;
 }
@@ -238,8 +251,9 @@ export function inspectBatch(db, { batchId, lolos, perbaikan, tanggal, catatan, 
   batch.lolos += lolos;
 
   const log = {
-    id: nextId(db, 'qc', 'QC', 5),
+    id: nextId(db, 'qc'),
     batchId,
+    batchNo: batch.no,
     tanggal,
     kode: batch.kode,
     perajinId: batch.perajinId,
@@ -258,7 +272,7 @@ export function inspectBatch(db, { batchId, lolos, perbaikan, tanggal, catatan, 
       jenis: 'masuk',
       tanggal,
       ref: batch.id,
-      keterangan: `Lolos QC batch ${batch.id}`,
+      keterangan: `Lolos QC batch ${batch.no}`,
       oleh,
     });
   }
@@ -317,7 +331,7 @@ export function payBorongan(db, { periodeKey, pekerjaId, tanggal, oleh }) {
   if (row.dibayar) throw new ApiError(409, 'Gaji borongan periode ini sudah dibayar.');
   if (row.total === 0) throw new ApiError(422, 'Tidak ada patung lolos QC pada periode ini.');
   const rec = {
-    id: nextId(db, 'payroll', 'GJ', 4),
+    id: nextId(db, 'payroll'),
     periodeKey,
     tipe: 'borongan',
     pekerjaId,
@@ -347,7 +361,7 @@ export function payTetap(db, { periodeKey, pekerjaId, hariKerja, tanggal, oleh }
   }
   const total = hariKerja * p.gajiHarian;
   const rec = {
-    id: nextId(db, 'payroll', 'GJ', 4),
+    id: nextId(db, 'payroll'),
     periodeKey,
     tipe: 'tetap',
     pekerjaId,

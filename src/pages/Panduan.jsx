@@ -60,7 +60,7 @@ const PANDUAN = {
       ],
     },
   ],
-  [ROLES.MANAJER]: [
+  [ROLES.OWNER_MANAGER]: [
     {
       judul: 'Piutang toko',
       langkah: [
@@ -87,16 +87,14 @@ const PANDUAN = {
     },
   ],
 };
-PANDUAN[ROLES.OWNER] = PANDUAN[ROLES.MANAJER];
-
-const TABS = [ROLES.INVENTORY, ROLES.PRODUKSI, ROLES.QC, ROLES.MANAJER].map((r) => ({
+const TABS = [ROLES.INVENTORY, ROLES.PRODUKSI, ROLES.QC, ROLES.OWNER_MANAGER].map((r) => ({
   value: r,
-  label: r === ROLES.MANAJER ? 'Owner & Manajer' : ROLE_LABEL[r],
+  label: ROLE_LABEL[r],
 }));
 
 export default function Panduan() {
   const { role } = useAuth();
-  const [tab, setTab] = useState(role === ROLES.OWNER ? ROLES.MANAJER : role);
+  const [tab, setTab] = useState(role);
 
   return (
     <>

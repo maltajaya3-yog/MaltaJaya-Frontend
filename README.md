@@ -15,15 +15,43 @@ npm run preview    # menjalankan hasil build (dengan header CSP)
 npx eslint src     # lint
 ```
 
-Akun demo (password semua akun: `maltajaya123`):
+**Login memakai backend sungguhan.** Jalankan dulu repo `MaltaJaya-Backend` (lihat README-nya), lalu salin
+`.env.example` ke `.env.local` bila URL API berbeda dari `http://localhost:5000/api/v1`.
+Login memakai **email + password** yang dibuat oleh `npm run seed:users` di backend.
+Semua ID data (juga di URL seperti `/nota/:id`) berupa UUID acak, bukan angka berurutan.
 
-| Username    | Peran           | Akses                                                     |
-|-------------|-----------------|-----------------------------------------------------------|
-| `owner`     | Owner           | Semua modul                                               |
-| `manajer`   | Manajer         | Semua modul                                               |
-| `inventory` | Inventory       | Stok, nota, toko, pengajuan kebutuhan produksi            |
-| `produksi`  | Produksi        | Lihat stok, kebutuhan produksi, catat batch, perbaikan    |
-| `qc`        | Quality Control | Antrean dan riwayat QC                                    |
+| Modul | Sumber data |
+|---|---|
+| Login / logout | Backend (`src/services/modules/auth.js`) |
+| Kelola akun (Owner & Manajer) | Backend (`src/services/modules/akun.js`) |
+| Patung & stok, foto produk, riwayat mutasi | Backend (`src/services/modules/stok.js`) |
+| Nota, produksi, QC, piutang, payroll, kas, analisis | Masih mock di browser (`src/services/api.js`) |
+
+## Struktur kode
+
+```
+src/
+  pages/                 satu file per halaman (route); sebaiknya tipis, hanya merakit komponen
+  features/<modul>/      komponen milik satu modul (mis. features/stok: form, kartu, tabel, dialog)
+  components/ui/         komponen umum (Button, Modal, Field, ImagePicker, ...)
+  services/
+    api.js               titik masuk `api.*` untuk semua halaman (+ modul yang masih mock)
+    modules/<modul>.js   modul yang sudah memanggil backend; penerjemah data backend ↔ FE ada di sini
+    http.js              klien Axios (token, format error)
+  lib/notify.js          notifikasi (Toastify) — dipakai juga oleh useToast()
+  styles/toast.css       tampilan notifikasi
+  config/roles.js        izin per role (harus selaras dengan src/roles.js di backend)
+```
+
+Memindahkan modul mock ke backend: buat `services/modules/<modul>.js` (lihat `stok.js`), daftarkan di objek `api`
+di `services/api.js`, lalu hapus versi mock-nya. Halaman tidak perlu diubah selama bentuk datanya sama.
+
+| Peran           | Akses                                                     |
+|-----------------|-----------------------------------------------------------|
+| Owner & Manajer | Semua modul                                               |
+| Inventory       | Stok, riwayat mutasi, nota, toko, pengajuan kebutuhan produksi |
+| Produksi        | Lihat stok (tanpa harga), kebutuhan produksi, catat batch, perbaikan |
+| Quality Control | Antrean dan riwayat QC (tanpa harga)                      |
 
 Halaman depan publik ada di `/` (pengenalan sistem + tombol masuk). Setelah login, pengguna diarahkan ke dashboard `/beranda`.
 Semua halaman lain wajib login.

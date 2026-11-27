@@ -450,7 +450,7 @@ function NotaForm({ patung, tokoAwal }) {
 }
 
 export default function NotaBaru() {
-  const resource = useResource(() => Promise.all([api.patung.list(), api.toko.list()]), []);
+  const resource = useResource(() => Promise.all([api.katalogMock.list(), api.toko.list()]), []);
   return (
     <>
       <PageHeader

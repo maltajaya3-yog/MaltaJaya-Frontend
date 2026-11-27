@@ -20,7 +20,7 @@ async function loadBeranda(can) {
   const today = todayISO();
   const tasks = {
     patung: can('stok.view') ? api.patung.list() : null,
-    mutasi: can('stok.view') ? api.mutasi.list() : null,
+    mutasi: can('mutasi.view') ? api.mutasi.list({ limit: 6 }).then((r) => r.rows) : null,
     nota: can('nota.view') ? api.nota.list() : null,
     kebutuhan: can('produksi.view') ? api.produksi.kebutuhan() : null,
     batches: can('produksi.view') ? api.produksi.batches() : null,

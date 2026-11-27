@@ -1,19 +1,26 @@
+import { Link } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowRight,
+  Check,
   ChartColumn,
   ClipboardCheck,
+  Crown,
+  Download,
   Hammer,
   Landmark,
   LockKeyhole,
   Package,
+  Plus,
   ReceiptText,
+  ShieldCheck,
   Store,
   Wallet,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ROLE_LABEL } from '../config/roles';
 import { HOME_PATH } from '../components/RouteGuards';
-import { ButtonLink } from '../components/ui';
+import BrandLogo from '../components/BrandLogo';
 
 const MASALAH = [
   { judul: 'Nota tulis tangan', isi: 'Nota dibuat manual sehingga rawan salah hitung, dan stok harus dikurangi terpisah.' },
@@ -23,10 +30,10 @@ const MASALAH = [
 ];
 
 const ALUR = [
-  { icon: ReceiptText, judul: 'Nota dibuat', isi: 'Ketik kode patung, detail terisi otomatis. Stok langsung terpotong saat nota disimpan.' },
-  { icon: Hammer, judul: 'Kekurangan ke produksi', isi: 'Jika stok tidak cukup, sisa pesanan dicatat sebagai kebutuhan produksi.' },
-  { icon: ClipboardCheck, judul: 'Diperiksa QC', isi: 'Hanya patung yang lolos QC yang menambah stok. Yang belum layak kembali diperbaiki.' },
-  { icon: Wallet, judul: 'Gaji & kas', isi: 'Patung lolos QC menjadi dasar gaji borongan. Pembayaran tercatat di kas bulanan.' },
+  { judul: 'Nota dibuat', isi: 'Ketik kode patung, detail terisi otomatis. Stok langsung terpotong saat nota disimpan.' },
+  { judul: 'Kekurangan ke produksi', isi: 'Jika stok tidak cukup, sisa pesanan dicatat sebagai kebutuhan produksi.' },
+  { judul: 'Diperiksa QC', isi: 'Hanya patung yang lolos QC yang menambah stok. Yang belum layak kembali diperbaiki.' },
+  { judul: 'Gaji & kas', isi: 'Patung lolos QC menjadi dasar gaji borongan. Pembayaran tercatat di kas bulanan.' },
 ];
 
 const MODUL = [
@@ -41,26 +48,11 @@ const MODUL = [
 ];
 
 const PERAN = [
-  { role: 'owner', isi: 'Akses penuh ke semua modul, termasuk keuangan dan dasbor.' },
-  { role: 'manajer', isi: 'Akses penuh, setara Owner.' },
-  { role: 'inventory', isi: 'Stok, nota penjualan, data toko, dan pengajuan kebutuhan produksi.' },
-  { role: 'produksi', isi: 'Melihat stok dan kebutuhan, mencatat batch produksi dan perbaikan.' },
-  { role: 'qc', isi: 'Memeriksa antrean QC dan melihat riwayat pemeriksaan.' },
+  { role: 'owner_manager', icon: Crown, penuh: true, isi: 'Akses penuh ke semua modul, termasuk keuangan dan dasbor.', akses: ['Semua modul', 'Keuangan & kas', 'Dasbor & risiko'] },
+  { role: 'inventory', icon: Package, isi: 'Mengelola stok dan penjualan ke toko.', akses: ['Stok & mutasi', 'Nota penjualan', 'Data toko', 'Ajukan kebutuhan produksi'] },
+  { role: 'produksi', icon: Hammer, isi: 'Mengerjakan pesanan yang kurang stok.', akses: ['Lihat stok & kebutuhan', 'Catat batch produksi', 'Perbaikan hasil QC'] },
+  { role: 'qc', icon: ClipboardCheck, isi: 'Memastikan hanya patung layak yang masuk stok.', akses: ['Antrean QC', 'Riwayat pemeriksaan'] },
 ];
-
-function Brand() {
-  return (
-    <div className="flex items-center gap-2.5">
-      <div className="flex size-8 items-center justify-center rounded-md bg-brand-700 text-sm font-bold text-brand-50" aria-hidden="true">
-        M
-      </div>
-      <div className="leading-tight">
-        <p className="text-sm font-semibold text-slate-900">Maltajaya</p>
-        <p className="text-xs text-slate-500">Sistem Internal</p>
-      </div>
-    </div>
-  );
-}
 
 function SectionHeading({ eyebrow, title, children }) {
   return (
@@ -72,44 +64,89 @@ function SectionHeading({ eyebrow, title, children }) {
   );
 }
 
-/** Cuplikan tampilan nota → stok. Angkanya ilustrasi, bukan data operasional. */
-function PreviewNota() {
-  const rows = [
-    { kode: 'P-002', nama: 'Patung Bunda Maria 60 cm', qty: 3, sebelum: 18 },
-    { kode: 'S-002', nama: 'Salib Dinding kayu 50 cm', qty: 5, sebelum: 30 },
-  ];
+/** Cuplikan dashboard di dalam bingkai browser. Angkanya ilustrasi, bukan data operasional. */
+const STAT_PREVIEW = [
+  { label: 'Total stok', value: '1.284', unit: 'pcs', note: '+12%', noteText: 'dari bulan lalu', icon: Package, tone: 'bg-brand-100 text-brand-700' },
+  { label: 'Stok menipis', value: '7', unit: 'kode', note: '+2', noteText: 'dari kemarin', icon: AlertTriangle, tone: 'bg-amber-100 text-amber-600', warn: true },
+  { label: 'Nota bulan ini', value: '64', unit: 'nota', note: '+8%', noteText: 'dari minggu lalu', icon: ReceiptText, tone: 'bg-emerald-100 text-emerald-600' },
+  { label: 'Piutang berjalan', value: 'Rp48,2 jt', note: '-5%', noteText: 'dari bulan lalu', icon: Wallet, tone: 'bg-violet-100 text-violet-600' },
+];
+
+const AKTIVITAS_PREVIEW = [
+  { icon: ReceiptText, tone: 'bg-brand-50 text-brand-700', judul: 'Nota NJ-0412 disimpan', isi: 'Toko contoh · 3 Patung Bunda Maria 60 cm', waktu: '5 menit lalu' },
+  { icon: ClipboardCheck, tone: 'bg-emerald-50 text-emerald-600', judul: 'Batch B-118 lolos QC', isi: '12 Salib dinding 50 cm masuk stok', waktu: '32 menit lalu' },
+  { icon: Hammer, tone: 'bg-amber-50 text-amber-600', judul: 'Kebutuhan produksi baru', isi: '8 Patung Hati Kudus 40 cm', waktu: '1 jam lalu' },
+];
+
+function DashboardPreview() {
   return (
-    <div className="card overflow-hidden shadow-sm" aria-hidden="true">
-      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2.5">
-        <p className="text-xs font-medium text-slate-700">Nota baru · Toko contoh</p>
-        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">Tempo 30 hari</span>
+    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_30px_80px_-20px_rgb(27_45_94/0.3)]" aria-hidden="true">
+      <div className="relative flex items-center border-b border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="flex gap-1.5">
+          <span className="size-3 rounded-full bg-red-400" />
+          <span className="size-3 rounded-full bg-amber-400" />
+          <span className="size-3 rounded-full bg-emerald-400" />
+        </div>
+        <div className="absolute left-1/2 -translate-x-1/2 rounded-md border border-slate-200 bg-white px-4 py-1 text-xs text-slate-500">
+          maltajaya.app/beranda
+        </div>
       </div>
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="text-left text-slate-500">
-            <th className="px-4 pt-3 pb-1.5 font-medium">Kode</th>
-            <th className="px-2 pt-3 pb-1.5 font-medium">Barang</th>
-            <th className="px-2 pt-3 pb-1.5 text-right font-medium">Qty</th>
-            <th className="px-4 pt-3 pb-1.5 text-right font-medium">Stok</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.kode} className="border-t border-slate-100">
-              <td className="px-4 py-2 font-mono text-slate-700">{r.kode}</td>
-              <td className="px-2 py-2 text-slate-800">{r.nama}</td>
-              <td className="px-2 py-2 text-right tabular-nums">{r.qty}</td>
-              <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">
-                <span className="text-slate-400 line-through">{r.sebelum}</span>{' '}
-                <span className="font-medium text-slate-900">{r.sebelum - r.qty}</span>
-              </td>
-            </tr>
+
+      <div className="bg-slate-50/60 p-4 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-3 text-left">
+          <div>
+            <p className="text-lg font-semibold text-slate-900 sm:text-xl">Ringkasan Beranda</p>
+            <p className="text-sm text-slate-500">Selamat datang kembali, Owner</p>
+          </div>
+          <div className="hidden gap-2 sm:flex">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
+              <Download className="size-3.5" /> Ekspor
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-medium text-white">
+              <Plus className="size-3.5" /> Nota baru
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {STAT_PREVIEW.map(({ label, value, unit, note, noteText, icon: Icon, tone, warn }) => (
+            <div key={label} className="rounded-xl border border-slate-200/80 bg-white p-4 text-left">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs text-slate-500">{label}</p>
+                  <p className={`mt-1 text-xl font-semibold whitespace-nowrap tabular-nums sm:text-2xl ${warn ? 'text-amber-600' : 'text-slate-900'}`}>
+                    {value}
+                    {unit && <span className="ml-1 text-xs font-normal text-slate-400">{unit}</span>}
+                  </p>
+                </div>
+                <span className={`hidden size-9 shrink-0 items-center justify-center rounded-lg sm:flex ${tone}`}>
+                  <Icon className="size-4" />
+                </span>
+              </div>
+              <p className="mt-3 text-xs text-slate-500">
+                <span className={warn ? 'text-amber-600' : 'text-emerald-600'}>{note}</span> {noteText}
+              </p>
+            </div>
           ))}
-        </tbody>
-      </table>
-      <div className="flex items-center gap-2 border-t border-slate-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800">
-        <span className="size-1.5 rounded-full bg-emerald-600" />
-        Nota tersimpan, stok terpotong, mutasi tercatat.
+        </div>
+
+        <div className="mt-4 rounded-xl border border-slate-200/80 bg-white p-4 text-left">
+          <p className="text-sm font-semibold text-slate-900">Aktivitas terbaru</p>
+          <ul className="mt-3 divide-y divide-slate-100">
+            {AKTIVITAS_PREVIEW.map(({ icon: Icon, tone, judul, isi, waktu }) => (
+              <li key={judul} className="flex items-center gap-3 py-2.5">
+                <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+                  <Icon className="size-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-slate-800">{judul}</p>
+                  <p className="truncate text-xs text-slate-500">{isi}</p>
+                </div>
+                <span className="hidden text-xs whitespace-nowrap text-slate-400 sm:block">{waktu}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </div>
   );
@@ -130,49 +167,63 @@ export default function Landing() {
         Lewati ke konten
       </a>
 
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-white/60 bg-white/70 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Brand />
-          <nav aria-label="Navigasi halaman" className="hidden items-center gap-6 text-sm text-slate-600 md:flex">
+          <BrandLogo />
+          <nav aria-label="Navigasi halaman" className="hidden items-center gap-8 text-sm text-slate-600 md:flex">
+            <a href="#latar" className="hover:text-slate-900">Latar belakang</a>
             <a href="#alur" className="hover:text-slate-900">Alur kerja</a>
             <a href="#modul" className="hover:text-slate-900">Modul</a>
             <a href="#peran" className="hover:text-slate-900">Hak akses</a>
           </nav>
-          <ButtonLink to={cta.to} size="sm">
+          <Link
+            to={cta.to}
+            className="inline-flex h-10 items-center rounded-lg bg-slate-900 px-4 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+          >
             {user ? 'Dashboard' : 'Masuk'}
-          </ButtonLink>
+          </Link>
         </div>
       </header>
 
       <main id="konten">
         {/* Hero */}
-        <section className="border-b border-slate-200 bg-white">
-          <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:py-20">
-            <div>
-              <p className="text-sm font-medium text-brand-700">Kerajinan patung & salib · Bantul, Yogyakarta</p>
-              <h1 className="mt-3 text-3xl leading-tight font-semibold text-slate-900 sm:text-4xl">
-                Stok, nota, produksi, dan keuangan Maltajaya dalam satu sistem.
-              </h1>
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
-                Sistem operasional dan administrasi internal untuk tim Maltajaya. Setiap nota memotong stok secara otomatis,
-                hasil produksi tercatat sampai lolos QC, dan piutang toko, gaji, serta kas bisa dipantau tanpa merekap ulang.
-              </p>
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <ButtonLink to={cta.to} className="h-10 px-4">
-                  {cta.label}
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </ButtonLink>
-                <a href="#alur" className="text-sm font-medium text-slate-700 underline-offset-4 hover:text-slate-900 hover:underline">
-                  Lihat alur kerja
-                </a>
-              </div>
+        <section className="hero-bg -mt-16 border-b border-slate-200 pt-16">
+          <div className="mx-auto max-w-6xl px-4 pt-16 pb-16 text-center sm:px-6 lg:pt-20 lg:pb-24">
+            <p className="inline-flex items-center rounded-full bg-brand-100/80 px-3.5 py-1.5 text-xs font-medium text-brand-800 sm:text-sm">
+              Kerajinan patung &amp; salib · Bantul, Yogyakarta
+            </p>
+            <h1 className="mx-auto mt-6 max-w-4xl text-4xl leading-[1.08] font-semibold tracking-tight text-slate-900 sm:text-5xl lg:text-7xl">
+              Operasional Lebih Rapi
+              <br />
+              untuk <span className="text-brand-600">Maltajaya</span>
+            </h1>
+            <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
+              Stok, nota, produksi, QC, piutang, gaji, dan kas dalam satu sistem. Setiap nota memotong stok otomatis, tanpa merekap ulang.
+            </p>
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                to={cta.to}
+                className="inline-flex h-12 items-center gap-2 rounded-lg bg-brand-700 px-6 text-base font-medium text-white shadow-lg shadow-brand-700/30 transition-colors hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+              >
+                {cta.label}
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+              <a
+                href="#alur"
+                className="inline-flex h-12 items-center rounded-lg border border-slate-300 bg-white/70 px-6 text-base font-medium text-slate-800 transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400"
+              >
+                Lihat alur kerja
+              </a>
             </div>
-            <PreviewNota />
+
+            <div className="mx-auto mt-16 max-w-5xl">
+              <DashboardPreview />
+            </div>
           </div>
         </section>
 
         {/* Masalah yang diselesaikan */}
-        <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+        <section id="latar" className="mx-auto max-w-6xl scroll-mt-16 px-4 py-14 sm:px-6">
           <SectionHeading eyebrow="Latar belakang" title="Pekerjaan yang selama ini dicatat manual">
             Sistem ini disusun dari hasil wawancara dengan pengelola usaha, untuk menggantikan pencatatan yang paling sering menimbulkan selisih.
           </SectionHeading>
@@ -193,13 +244,12 @@ export default function Landing() {
               Satu kejadian cukup dicatat sekali. Modul lain membaca data yang sama, sehingga stok, produksi, dan keuangan tidak saling berbeda.
             </SectionHeading>
             <ol className="mt-8 grid gap-4 md:grid-cols-4">
-              {ALUR.map(({ icon: Icon, judul, isi }, i) => (
+              {ALUR.map(({ judul, isi }, i) => (
                 <li key={judul} className="relative rounded-lg border border-slate-200 bg-slate-50 p-5">
                   <div className="flex items-center gap-2">
-                    <span className="flex size-6 items-center justify-center rounded-full bg-brand-700 text-xs font-semibold text-white">{i + 1}</span>
-                    <Icon className="size-4 text-brand-700" aria-hidden="true" />
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-700 text-xs font-semibold text-white">{i + 1}</span>
+                    <h3 className="text-sm font-semibold text-slate-900">{judul}</h3>
                   </div>
-                  <h3 className="mt-3 text-sm font-semibold text-slate-900">{judul}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{isi}</p>
                   {i < ALUR.length - 1 && (
                     <ArrowRight
@@ -233,58 +283,126 @@ export default function Landing() {
 
         {/* Hak akses */}
         <section id="peran" className="scroll-mt-16 border-t border-slate-200 bg-white">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.4fr]">
-            <div>
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+            <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
               <SectionHeading eyebrow="Hak akses" title="Setiap peran hanya melihat yang ia kerjakan">
                 Menu dan aksi menyesuaikan peran akun. Data keuangan hanya terbuka untuk Owner dan Manajer.
               </SectionHeading>
-              <div className="mt-6 flex gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <LockKeyhole className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden="true" />
+              <div className="flex max-w-sm items-start gap-3 rounded-xl border border-brand-100 bg-brand-50/70 p-4">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-brand-700 shadow-sm">
+                  <LockKeyhole className="size-4" aria-hidden="true" />
+                </span>
                 <p className="text-sm leading-relaxed text-slate-600">
                   Akun dibuat oleh pengelola. Tidak ada pendaftaran mandiri, dan halaman ini bukan katalog publik.
                 </p>
               </div>
             </div>
-            <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th scope="col">Peran</th>
-                    <th scope="col">Akses</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {PERAN.map((p) => (
-                    <tr key={p.role}>
-                      <td className="font-medium whitespace-nowrap text-slate-900">{ROLE_LABEL[p.role]}</td>
-                      <td className="text-slate-600">{p.isi}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+
+            <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {PERAN.map(({ role, icon: Icon, penuh, isi, akses }) => (
+                <li
+                  key={role}
+                  className={`flex flex-col rounded-2xl border p-5 transition-shadow hover:shadow-md ${
+                    penuh ? 'border-brand-200 bg-linear-to-b from-brand-50 to-white' : 'border-slate-200 bg-white'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`flex size-10 items-center justify-center rounded-xl ${
+                        penuh ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      <Icon className="size-5" aria-hidden="true" />
+                    </span>
+                    {penuh && (
+                      <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-medium text-brand-800">Akses penuh</span>
+                    )}
+                  </div>
+                  <h3 className="mt-4 text-base font-semibold text-slate-900">{ROLE_LABEL[role]}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-500">{isi}</p>
+                  <ul className="mt-4 space-y-1.5 border-t border-slate-100 pt-4">
+                    {akses.map((a) => (
+                      <li key={a} className="flex items-start gap-2 text-sm text-slate-700">
+                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                        {a}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
         {/* Ajakan masuk */}
-        <section className="bg-brand-800">
-          <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-5 px-4 py-12 sm:px-6 md:flex-row md:items-center">
-            <div>
-              <h2 className="text-xl font-semibold text-white">Sudah punya akun?</h2>
-              <p className="mt-1 text-sm text-brand-100">Masuk dengan akun yang diberikan pengelola untuk mulai bekerja.</p>
+        <section className="bg-white">
+          <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-20">
+            <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-brand-700 via-brand-800 to-brand-900 px-6 py-14 text-center shadow-[0_30px_80px_-30px_rgb(27_45_94/0.6)] sm:px-12">
+              <div className="pointer-events-none absolute -top-24 -left-16 size-72 rounded-full bg-white/10" aria-hidden="true" />
+              <div className="pointer-events-none absolute -right-20 -bottom-28 size-80 rounded-full bg-brand-400/20" aria-hidden="true" />
+              <div className="pointer-events-none absolute top-10 right-1/4 size-24 rounded-full bg-emerald-300/10" aria-hidden="true" />
+
+              <div className="relative">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-brand-100 ring-1 ring-white/15">
+                  <ShieldCheck className="size-3.5" aria-hidden="true" />
+                  Khusus tim internal Maltajaya
+                </span>
+                <h2 className="mx-auto mt-5 max-w-2xl text-3xl font-semibold tracking-tight text-white sm:text-4xl">Sudah punya akun?</h2>
+                <p className="mx-auto mt-3 max-w-xl text-base text-brand-100">
+                  Masuk dengan akun yang diberikan pengelola untuk mulai mencatat nota, produksi, dan keuangan hari ini.
+                </p>
+                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                  <Link
+                    to={cta.to}
+                    className="inline-flex h-12 items-center gap-2 rounded-lg bg-white px-6 text-base font-medium text-brand-800 shadow-lg shadow-black/10 transition-colors hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  >
+                    {cta.label}
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                  <a
+                    href="#modul"
+                    className="inline-flex h-12 items-center rounded-lg px-6 text-base font-medium text-white ring-1 ring-white/30 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  >
+                    Lihat modul
+                  </a>
+                </div>
+              </div>
             </div>
-            <ButtonLink to={cta.to} variant="secondary" className="h-10 border-transparent px-4">
-              {cta.label}
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </ButtonLink>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:justify-between sm:px-6">
-          <p>Maltajaya · Sistem Operasional & Administrasi Internal</p>
-          <p>Prototype Capstone Asah 2026 · tim A26-CS197 · berisi data sintetis</p>
+      <footer className="border-t border-slate-200 bg-slate-50">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.6fr_1fr_1fr]">
+          <div>
+            <BrandLogo />
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-500">
+              Sistem operasional dan administrasi internal untuk usaha kerajinan patung &amp; salib di Bantul, Yogyakarta.
+            </p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Jelajahi</p>
+            <ul className="mt-3 space-y-2 text-sm text-slate-500">
+              <li><a href="#latar" className="hover:text-slate-900">Latar belakang</a></li>
+              <li><a href="#alur" className="hover:text-slate-900">Alur kerja</a></li>
+              <li><a href="#modul" className="hover:text-slate-900">Modul</a></li>
+              <li><a href="#peran" className="hover:text-slate-900">Hak akses</a></li>
+            </ul>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Sistem</p>
+            <ul className="mt-3 space-y-2 text-sm text-slate-500">
+              <li><Link to={cta.to} className="hover:text-slate-900">{user ? 'Buka dashboard' : 'Masuk'}</Link></li>
+              <li>Akun dari pengelola</li>
+              <li>Data prototype sintetis</li>
+            </ul>
+          </div>
+        </div>
+        <div className="border-t border-slate-200">
+          <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:justify-between sm:px-6">
+            <p>© 2026 Maltajaya · Sistem Operasional &amp; Administrasi Internal</p>
+            <p>Prototype Capstone Asah 2026 · tim A26-CS197</p>
+          </div>
         </div>
       </footer>
     </div>

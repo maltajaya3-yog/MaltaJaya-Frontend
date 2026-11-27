@@ -8,13 +8,17 @@ import {
   Package,
   ReceiptText,
   Store,
+  UserCog,
   Wallet,
 } from 'lucide-react';
 
 export const NAV_GROUPS = [
   {
     label: null,
-    items: [{ to: '/beranda', label: 'Beranda', short: 'Beranda', icon: House, perm: null, end: true }],
+    items: [
+      { to: '/beranda', label: 'Beranda', short: 'Beranda', icon: House, perm: null, end: true },
+      { to: '/akun', label: 'Kelola Akun', short: 'Akun', icon: UserCog, perm: 'akun.manage' },
+    ],
   },
   {
     label: 'Operasional',

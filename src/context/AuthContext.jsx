@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { can as canRole } from '../config/roles';
 import { api, setUnauthorizedHandler } from '../services/api';
 import { clearSession, readSession, writeSession } from '../services/session';
+import { notify } from '../lib/notify';
 
 const AuthContext = createContext(null);
 
@@ -14,7 +15,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    setUnauthorizedHandler(endSession);
+    setUnauthorizedHandler(() => {
+      if (readSession()) notify.info('Sesi berakhir. Silakan masuk kembali.');
+      endSession();
+    });
     return () => setUnauthorizedHandler(null);
   }, [endSession]);
 
@@ -62,8 +66,11 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     try {
       await api.auth.logout();
+    } catch {
+      // Token tetap dihapus di browser walau server tidak bisa dihubungi.
     } finally {
       endSession();
+      notify.success('Berhasil keluar. Sampai jumpa!');
     }
   }, [endSession]);
 

@@ -1,23 +1,30 @@
-// MOCK API — meniru backend Express `/api/v1` yang belum dibuat.
-// Setiap fungsi diberi komentar endpoint rencananya. Saat backend siap, ganti isi
-// fungsi dengan pemanggilan Axios; komponen React tidak perlu diubah.
+// Titik masuk API untuk seluruh halaman: `import { api } from '../services/api'`.
 //
-// Mock ini sengaja meniru perilaku server: cek token, cek hak akses per peran,
+// - Modul yang SUDAH memakai backend sungguhan ada di ./modules (auth, stok).
+// - Modul lain di file ini masih MOCK yang meniru backend `/api/v1` (setiap fungsi diberi
+//   komentar endpoint rencananya). Saat endpoint siap, pindahkan ke ./modules/<nama>.js
+//   lalu daftarkan di objek `api` di bawah; komponen React tidak perlu diubah.
+//
+// Mock sengaja meniru perilaku server: cek sesi, cek hak akses per peran,
 // validasi ulang input, dan perubahan data atomik (semua atau tidak sama sekali).
 
-import { can, ROLES } from '../config/roles';
+import { can } from '../config/roles';
 import { addDays, isValidISODate, monthKey, periodOf, shiftMonth, todayISO, diffDays } from '../lib/date';
 import { cleanText, KODE_PATTERN, MAX_RUPIAH, PHONE_PATTERN } from '../lib/validate';
 import { ApiError } from './errors';
 import { clearDb, createSeed, loadDb, saveDb } from './mockDb';
 import { readSession } from './session';
+import { setHttpUnauthorizedHandler } from './http';
+import { akunApi } from './modules/akun';
+import { authApi } from './modules/auth';
+import { mutasiApi, patungApi } from './modules/stok';
 import {
   addKas,
-  applyStock,
   boronganRows,
   createBatch,
   createKebutuhan,
   createNota,
+  currentNo,
   finishRepair,
   inspectBatch,
   namaPembeli,
@@ -37,64 +44,45 @@ export { ApiError };
 /* Infrastruktur mock                                                  */
 /* ------------------------------------------------------------------ */
 
-// Akun demo — HANYA untuk prototype. Di backend, password disimpan sebagai hash bcrypt.
-const DEMO_PASSWORD = 'maltajaya123';
-const USERS = [
-  { id: 'U01', username: 'owner', nama: 'Owner', role: ROLES.OWNER },
-  { id: 'U02', username: 'manajer', nama: 'Pak Mahmudi', role: ROLES.MANAJER },
-  { id: 'U03', username: 'inventory', nama: 'Rina (Inventory)', role: ROLES.INVENTORY },
-  { id: 'U04', username: 'produksi', nama: 'Staf Produksi', role: ROLES.PRODUKSI },
-  { id: 'U05', username: 'qc', nama: 'Staf QC', role: ROLES.QC },
-];
-export const DEMO_ACCOUNTS = USERS.map(({ username, role }) => ({ username, role, password: DEMO_PASSWORD }));
-
-const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
-const MAX_ATTEMPTS = 5;
-const LOCK_MS = 60 * 1000;
-const TOKEN_KEY = 'mj_mock_tokens';
-
 let db = loadDb();
-const attempts = new Map();
 let unauthorizedHandler = null;
 
 export function setUnauthorizedHandler(fn) {
   unauthorizedHandler = fn;
-}
-
-function loadTokens() {
-  try {
-    return new Map(Object.entries(JSON.parse(sessionStorage.getItem(TOKEN_KEY) || '{}')));
-  } catch {
-    return new Map();
-  }
-}
-const tokens = loadTokens();
-function persistTokens() {
-  try {
-    sessionStorage.setItem(TOKEN_KEY, JSON.stringify(Object.fromEntries(tokens)));
-  } catch {
-    // abaikan
-  }
-}
-
-function randomToken() {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  setHttpUnauthorizedHandler(fn);
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const latency = () => wait(250 + Math.random() * 250);
 
-/** Identitas diambil dari token yang disimpan "server", bukan dari data profil di browser. */
+/**
+ * Pengguna untuk modul mock. Profil & role berasal dari backend (login dan GET /auth/me),
+ * lalu disimpan di sesi. Endpoint backend sungguhan tetap memverifikasi token sendiri.
+ */
 function currentUser() {
   const s = readSession();
-  const rec = s ? tokens.get(s.token) : null;
-  if (!rec || rec.expiresAt <= Date.now()) return null;
-  return USERS.find((u) => u.id === rec.userId) ?? null;
+  return s && s.expiresAt > Date.now() ? s.user : null;
 }
 
-async function call(permission, handler, { write = false } = {}) {
+// Field harga dibuang dari respons untuk peran tanpa izin `harga.view` (padanan field-stripping
+// `selling_price` & `piecework_rate` di backend), jadi datanya memang tidak sampai ke browser.
+const PRICE_FIELDS = new Set(['harga', 'tarifBorongan', 'tarif']);
+
+function stripPrices(value) {
+  if (Array.isArray(value)) return value.map(stripPrices);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).filter(([k]) => !PRICE_FIELDS.has(k)).map(([k, v]) => [k, stripPrices(v)]));
+  }
+  return value;
+}
+
+async function call(permission, handler, opts) {
+  const result = await callRaw(permission, handler, opts);
+  const user = currentUser();
+  return user && !can(user.role, 'harga.view') ? stripPrices(result) : result;
+}
+
+async function callRaw(permission, handler, { write = false } = {}) {
   await latency();
   const user = currentUser();
   if (!user) {
@@ -146,142 +134,14 @@ function reqText(value, label, max, { required = true } = {}) {
 /* ------------------------------------------------------------------ */
 
 export const api = {
-  auth: {
-    // POST /api/v1/auth/login
-    async login(username, password) {
-      await latency();
-      const uname = cleanText(username, 50).toLowerCase();
-      const now = Date.now();
-      const a = attempts.get(uname) ?? { count: 0, lockedUntil: 0 };
-      if (a.lockedUntil > now) {
-        const sec = Math.ceil((a.lockedUntil - now) / 1000);
-        throw new ApiError(429, `Terlalu banyak percobaan. Coba lagi dalam ${sec} detik.`);
-      }
-      const user = USERS.find((u) => u.username === uname);
-      if (!user || typeof password !== 'string' || password !== DEMO_PASSWORD) {
-        a.count += 1;
-        if (a.count >= MAX_ATTEMPTS) {
-          a.count = 0;
-          a.lockedUntil = now + LOCK_MS;
-        }
-        attempts.set(uname, a);
-        // Pesan sengaja umum supaya tidak membocorkan username mana yang terdaftar.
-        throw new ApiError(401, 'Username atau password salah.');
-      }
-      attempts.delete(uname);
-      const token = randomToken();
-      const expiresAt = now + SESSION_TTL_MS;
-      tokens.set(token, { userId: user.id, expiresAt });
-      persistTokens();
-      return { token, expiresAt, user: { id: user.id, nama: user.nama, role: user.role } };
-    },
+  auth: authApi,
+  akun: akunApi,
+  patung: patungApi,
+  mutasi: mutasiApi,
 
-    // POST /api/v1/auth/logout
-    async logout() {
-      const s = readSession();
-      if (s) {
-        tokens.delete(s.token);
-        persistTokens();
-      }
-    },
-
-    // GET /api/v1/auth/me
-    me() {
-      return call(null, (_db, { user }) => ({ id: user.id, nama: user.nama, role: user.role }));
-    },
-  },
-
-  patung: {
-    // GET /api/v1/patung
+  katalogMock: {
     list() {
-      return call('stok.view', (d) => d.patung);
-    },
-
-    // GET /api/v1/patung/:kode  (dipakai form nota untuk isi detail otomatis)
-    get(kode) {
-      return call('stok.view', (d) => {
-        const p = d.patung.find((x) => x.kode === String(kode).toUpperCase());
-        if (!p) throw new ApiError(404, 'Kode patung tidak ditemukan.');
-        return p;
-      });
-    },
-
-    // POST /api/v1/patung
-    create(input) {
-      return call(
-        'stok.edit',
-        (d, { oleh, today }) => {
-          const kode = cleanText(input.kode, 10).toUpperCase();
-          if (!KODE_PATTERN.test(kode)) fail('Format kode tidak valid. Contoh: P-010 atau S-004.', 'kode');
-          if (d.patung.some((p) => p.kode === kode)) fail('Kode patung sudah dipakai.', 'kode');
-          const p = {
-            kode,
-            nama: reqText(input.nama, 'Nama', 80),
-            bahan: input.bahan === 'Kayu' ? 'Kayu' : 'Fiberglass',
-            ukuran: reqText(input.ukuran, 'Ukuran', 20),
-            harga: reqInt(input.harga, 'Harga jual', 1000, MAX_RUPIAH),
-            tarifBorongan: reqInt(input.tarifBorongan, 'Tarif borongan', 0, MAX_RUPIAH),
-            stok: 0,
-          };
-          d.patung.push(p);
-          const stokAwal = reqInt(input.stokAwal ?? 0, 'Stok awal', 0, 100_000);
-          if (stokAwal > 0) {
-            applyStock(d, { kode, delta: stokAwal, jenis: 'masuk', tanggal: today, keterangan: 'Stok awal', oleh });
-          }
-          return p;
-        },
-        { write: true },
-      );
-    },
-
-    // PATCH /api/v1/patung/:kode  (stok tidak bisa diubah dari sini)
-    update(kode, input) {
-      return call(
-        'stok.edit',
-        (d) => {
-          const p = d.patung.find((x) => x.kode === kode);
-          if (!p) throw new ApiError(404, 'Patung tidak ditemukan.');
-          p.nama = reqText(input.nama, 'Nama', 80);
-          p.bahan = input.bahan === 'Kayu' ? 'Kayu' : 'Fiberglass';
-          p.ukuran = reqText(input.ukuran, 'Ukuran', 20);
-          p.harga = reqInt(input.harga, 'Harga jual', 1000, MAX_RUPIAH);
-          p.tarifBorongan = reqInt(input.tarifBorongan, 'Tarif borongan', 0, MAX_RUPIAH);
-          return p;
-        },
-        { write: true },
-      );
-    },
-
-    // POST /api/v1/patung/:kode/penyesuaian  (hasil stok opname)
-    adjust(kode, { stokFisik, alasan }) {
-      return call(
-        'stok.edit',
-        (d, { oleh, today }) => {
-          const p = d.patung.find((x) => x.kode === kode);
-          if (!p) throw new ApiError(404, 'Patung tidak ditemukan.');
-          const fisik = reqInt(stokFisik, 'Stok fisik', 0, 100_000);
-          const ket = reqText(alasan, 'Alasan', 120);
-          const delta = fisik - p.stok;
-          if (delta === 0) fail('Stok fisik sama dengan stok sistem. Tidak ada yang perlu disesuaikan.');
-          applyStock(d, { kode, delta, jenis: 'penyesuaian', tanggal: today, keterangan: `Stok opname: ${ket}`, oleh });
-          return p;
-        },
-        { write: true },
-      );
-    },
-  },
-
-  mutasi: {
-    // GET /api/v1/mutasi?kode=&jenis=
-    list({ kode = '', jenis = '' } = {}) {
-      return call('stok.view', (d) =>
-        d.mutasi
-          .filter((m) => (!kode || m.kode === kode) && (!jenis || m.jenis === jenis))
-          .slice()
-          .reverse()
-          .slice(0, 300)
-          .map((m) => ({ ...m, nama: d.patung.find((p) => p.kode === m.kode)?.nama ?? m.kode })),
-      );
+      return call(null, (d) => d.patung);
     },
   },
 
@@ -300,9 +160,7 @@ export const api = {
           if (d.toko.some((t) => t.nama.toLowerCase() === nama.toLowerCase())) fail('Nama toko sudah terdaftar.', 'nama');
           const telepon = cleanText(input.telepon, 20);
           if (telepon && !PHONE_PATTERN.test(telepon)) fail('Nomor telepon tidak valid.', 'telepon');
-          const t = { id: nextId(d, 'toko', 'T', 3), nama, kota: reqText(input.kota, 'Kota', 40), telepon };
-          // Pastikan id tidak bentrok dengan toko seed
-          while (d.toko.some((x) => x.id === t.id)) t.id = nextId(d, 'toko', 'T', 3);
+          const t = { id: nextId(d, 'toko'), nama, kota: reqText(input.kota, 'Kota', 40), telepon };
           d.toko.push(t);
           return t;
         },
@@ -776,7 +634,8 @@ export const api = {
             .sort((a, b) => b.skor - a.skor);
 
           const run = {
-            id: nextId(d, 'risk', 'RR', 4),
+            id: nextId(d, 'risk'),
+            no: currentNo(d, 'risk', 'RR'),
             waktu: new Date().toISOString(),
             oleh,
             model: 'simulasi-heuristik-v0',
@@ -821,7 +680,8 @@ export const api = {
           ];
 
           const ringkasan = {
-            id: nextId(d, 'ringkasan', 'RS', 4),
+            id: nextId(d, 'ringkasan'),
+            no: currentNo(d, 'ringkasan', 'RS'),
             runId,
             waktu: new Date().toISOString(),
             oleh,
