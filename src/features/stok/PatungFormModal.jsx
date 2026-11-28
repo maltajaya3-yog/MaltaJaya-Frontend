@@ -4,21 +4,20 @@ import { api } from '../../services/api';
 import { cleanText, isIntInRange, KODE_PATTERN, MAX_RUPIAH } from '../../lib/validate';
 import { Button, Field, ImagePicker, Input, invalidProps, Modal, Select } from '../../components/ui';
 
-const EMPTY_FORM = { kode: '', nama: '', bahan: 'Fiberglass', ukuran: '', harga: '', tarifBorongan: '0', stokAwal: '0' };
+const EMPTY_FORM = { kode: '', nama: '', kategori: 'patung', bahan: '', ukuran: '', harga: '', tarifBorongan: '0', stokAwal: '' };
 
 function toForm(patung) {
   if (!patung) return EMPTY_FORM;
-  return { ...patung, harga: String(patung.harga ?? ''), tarifBorongan: String(patung.tarifBorongan ?? 0), stokAwal: '0' };
+  return { ...patung, harga: String(patung.harga ?? ''), tarifBorongan: String(patung.tarifBorongan ?? 0), stokAwal: '' };
 }
 
 function validateForm(form, { isEdit, canEditRate }) {
   const e = {};
-  if (!isEdit && !KODE_PATTERN.test(cleanText(form.kode, 10).toUpperCase())) e.kode = 'Format: huruf, tanda hubung, 3–4 angka. Contoh P-010.';
+  if (!isEdit && !KODE_PATTERN.test(form.kode.trim().toUpperCase())) e.kode = 'Mulai dengan huruf atau angka. Gunakan huruf, angka, spasi, titik, garis miring, atau tanda hubung.';
   if (!cleanText(form.nama, 80)) e.nama = 'Nama wajib diisi.';
-  if (!cleanText(form.ukuran, 20)) e.ukuran = 'Ukuran wajib diisi.';
-  if (!isIntInRange(form.harga, 1000, MAX_RUPIAH)) e.harga = 'Harga minimal Rp1.000.';
+  if (canEditRate && form.harga !== '' && !isIntInRange(form.harga, 0, MAX_RUPIAH)) e.harga = 'Isi nominal Rupiah yang valid.';
   if (canEditRate && !isIntInRange(form.tarifBorongan, 0, MAX_RUPIAH)) e.tarifBorongan = 'Isi angka 0 atau lebih.';
-  if (!isEdit && !isIntInRange(form.stokAwal, 0, 100_000)) e.stokAwal = 'Isi angka 0 atau lebih.';
+  if (!isEdit && form.stokAwal !== '' && !isIntInRange(form.stokAwal, 0, 100_000)) e.stokAwal = 'Isi angka 0 atau lebih.';
   return e;
 }
 
@@ -58,12 +57,13 @@ export function PatungFormModal({ initial, canEditRate, onClose, onSaved }) {
     const payload = {
       kode: form.kode,
       nama: form.nama,
+      kategori: form.kategori,
       bahan: form.bahan,
       ukuran: form.ukuran,
-      harga: Number(form.harga),
+      harga: canEditRate ? (form.harga === '' ? null : Number(form.harga)) : undefined,
       // Tarif borongan hanya dikirim oleh Owner & Manajer; backend menolak perubahan dari role lain.
       tarifBorongan: canEditRate ? Number(form.tarifBorongan) : undefined,
-      stokAwal: Number(form.stokAwal),
+      stokAwal: form.stokAwal === '' ? undefined : Number(form.stokAwal),
     };
     let saved;
     try {
@@ -114,10 +114,19 @@ export function PatungFormModal({ initial, canEditRate, onClose, onSaved }) {
           />
         </div>
         <Field label="Kode" htmlFor="f-kode" error={errors.kode} required={!isEdit}>
-          <Input id="f-kode" value={form.kode} onChange={set('kode')} disabled={isEdit} maxLength={10} placeholder="P-010" className="font-mono uppercase" {...invalidProps('f-kode', errors.kode)} />
+          <Input id="f-kode" value={form.kode} onChange={set('kode')} disabled={isEdit} maxLength={50} placeholder="DEMO PT-120" className="font-mono uppercase" {...invalidProps('f-kode', errors.kode)} />
+        </Field>
+        <Field label="Kategori" htmlFor="f-kategori" required>
+          <Select id="f-kategori" value={form.kategori} onChange={set('kategori')}>
+            <option value="patung">Patung</option>
+            <option value="salib">Salib</option>
+            <option value="perlengkapan">Perlengkapan</option>
+            <option value="lainnya">Lainnya</option>
+          </Select>
         </Field>
         <Field label="Bahan" htmlFor="f-bahan">
           <Select id="f-bahan" value={form.bahan} onChange={set('bahan')}>
+            <option value="">Belum diisi</option>
             <option>Fiberglass</option>
             <option>Kayu</option>
           </Select>
@@ -125,11 +134,11 @@ export function PatungFormModal({ initial, canEditRate, onClose, onSaved }) {
         <Field label="Nama patung" htmlFor="f-nama" error={errors.nama} required className="sm:col-span-2">
           <Input id="f-nama" value={form.nama} onChange={set('nama')} maxLength={80} {...invalidProps('f-nama', errors.nama)} />
         </Field>
-        <Field label="Ukuran" htmlFor="f-ukuran" error={errors.ukuran} required>
+        <Field label="Ukuran" htmlFor="f-ukuran" error={errors.ukuran}>
           <Input id="f-ukuran" value={form.ukuran} onChange={set('ukuran')} maxLength={20} placeholder="30 cm" {...invalidProps('f-ukuran', errors.ukuran)} />
         </Field>
-        <Field label="Harga jual (Rp)" htmlFor="f-harga" error={errors.harga} required>
-          <Input id="f-harga" type="number" inputMode="numeric" min={0} value={form.harga} onChange={set('harga')} {...invalidProps('f-harga', errors.harga)} />
+        <Field label="Harga jual (Rp)" htmlFor="f-harga" error={errors.harga} hint={form.harga === '' ? 'Harga belum terverifikasi' : undefined}>
+          <Input id="f-harga" type="number" inputMode="numeric" min={0} value={form.harga} onChange={set('harga')} disabled={!canEditRate} {...invalidProps('f-harga', errors.harga)} />
         </Field>
         {canEditRate && (
           <Field label="Tarif borongan per patung (Rp)" htmlFor="f-tarif" error={errors.tarifBorongan} hint="Dipakai untuk menghitung gaji perajin." required>
@@ -137,7 +146,7 @@ export function PatungFormModal({ initial, canEditRate, onClose, onSaved }) {
           </Field>
         )}
         {!isEdit && (
-          <Field label="Stok awal" htmlFor="f-stok" error={errors.stokAwal} hint="Jumlah fisik saat ini; boleh 0.">
+          <Field label="Stok awal" htmlFor="f-stok" error={errors.stokAwal} hint="Isi setelah hitung fisik. Masukkan 0 jika sudah dicek dan kosong.">
             <Input id="f-stok" type="number" inputMode="numeric" min={0} value={form.stokAwal} onChange={set('stokAwal')} {...invalidProps('f-stok', errors.stokAwal)} />
           </Field>
         )}

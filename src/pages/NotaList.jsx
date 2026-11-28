@@ -6,15 +6,17 @@ import { useResource } from '../hooks/useResource';
 import { useDebounced } from '../hooks/useDebounced';
 import { api } from '../services/api';
 import { angka, rupiah, tanggal } from '../lib/format';
-import { AsyncContent, Badge, ButtonLink, Card, EmptyState, Input, PageHeader, Select, TableWrap } from '../components/ui';
+import { AsyncContent, Badge, ButtonLink, Card, EmptyState, Input, PageHeader, Pagination, Select, TableWrap } from '../components/ui';
 import { NOTA_STATUS_OPTIONS, NotaStatus } from '../components/StatusBadge';
 
 export default function NotaList() {
   const { can } = useAuth();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
   const debouncedQ = useDebounced(q);
-  const resource = useResource(() => api.nota.list({ q: debouncedQ, status }), [debouncedQ, status]);
+  const resource = useResource(() => api.nota.listPage({ q: debouncedQ, status, page, limit }), [debouncedQ, status, page, limit]);
 
   return (
     <>
@@ -34,9 +36,9 @@ export default function NotaList() {
           <div className="flex w-full flex-wrap gap-2">
             <div className="relative min-w-48 flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-              <Input aria-label="Cari nota" placeholder="Cari nomor nota atau nama pembeli" value={q} onChange={(e) => setQ(e.target.value)} className="h-8 py-1 pl-8" maxLength={60} />
+              <Input aria-label="Cari nota" placeholder="Cari nomor nota, pembeli, atau kode toko" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} className="h-8 py-1 pl-8" maxLength={60} />
             </div>
-            <Select aria-label="Filter status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-8 w-full py-1 sm:w-48">
+            <Select aria-label="Filter status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="h-8 w-full py-1 sm:w-48">
               <option value="">Semua status</option>
               {NOTA_STATUS_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -48,10 +50,11 @@ export default function NotaList() {
         }
       >
         <AsyncContent resource={resource}>
-          {(rows) =>
+          {({ rows, total, totalPages }) =>
             rows.length === 0 ? (
               <EmptyState title="Tidak ada nota" description="Ubah kata kunci atau filter status." />
             ) : (
+              <>
               <TableWrap>
                 <table className="tbl">
                   <thead>
@@ -88,6 +91,8 @@ export default function NotaList() {
                   </tbody>
                 </table>
               </TableWrap>
+              <Pagination page={page} totalPages={totalPages} total={total} limit={limit} onPageChange={setPage} onLimitChange={(size) => { setLimit(size); setPage(1); }} />
+              </>
             )
           }
         </AsyncContent>

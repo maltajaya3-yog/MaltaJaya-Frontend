@@ -21,12 +21,10 @@ function toPatung(p) {
     saldoAwalTerverifikasi: Boolean(p.stock_initialized_at),
     fotoUrl: p.image_url ?? null,
   };
-  if ('selling_price' in p) out.harga = p.selling_price ?? 0;
+  if ('selling_price' in p) out.harga = p.selling_price;
   if ('piecework_rate' in p) out.tarifBorongan = p.piecework_rate;
   return out;
 }
-
-export const kategoriDariKode = (kode) => (kode.startsWith('P-') ? 'patung' : kode.startsWith('S-') ? 'salib' : 'lainnya');
 
 /** Field form FE → body backend. Tarif hanya dikirim bila diisi (hanya Owner & Manajer yang boleh). */
 function toProductBody(input) {
@@ -34,8 +32,9 @@ function toProductBody(input) {
     name: cleanText(input.nama, 200),
     variant_label: cleanText(input.bahan, 100),
     size_label: cleanText(input.ukuran, 50),
-    selling_price: Number(input.harga),
+    main_category: input.kategori,
   };
+  if (input.harga !== undefined) body.selling_price = input.harga;
   if (input.tarifBorongan !== undefined) body.piecework_rate = Number(input.tarifBorongan);
   return body;
 }
@@ -102,19 +101,30 @@ const productUrl = (id, suffix = '') => `/products/${encodeURIComponent(id)}${su
 export const patungApi = {
   /** GET /products */
   async list() {
-    const rows = await http.get('/products', { params: { limit: 500 } });
-    return rows.map(toPatung);
+    const first = await patungApi.listPage({ limit: 500 });
+    const rest = await Promise.all(Array.from({ length: first.totalPages - 1 }, (_, i) =>
+      patungApi.listPage({ page: i + 2, limit: 500 }),
+    ));
+    return [first, ...rest].flatMap(({ rows }) => rows);
+  },
+
+  async listPage({ q = '', kategori = '', page = 1, limit = 24 } = {}) {
+    const params = { page, limit };
+    if (q.trim()) params.search = q.trim();
+    if (kategori) params.main_category = kategori;
+    const { items, meta } = await http.get('/products', { params, withMeta: true });
+    return { rows: items.map(toPatung), total: meta?.total ?? items.length, totalPages: Math.max(1, meta?.total_pages ?? 1) };
   },
 
   /** GET /products/lookup/:sku_code — isi otomatis dari kode barang. */
   async get(kode) {
-    return toPatung(await http.get(`/products/lookup/${encodeURIComponent(cleanText(kode, 50))}`));
+    return toPatung(await http.get(`/products/lookup/${encodeURIComponent(kode.trim().toUpperCase())}`));
   },
 
   /** POST /products — stok awal ikut diverifikasi dalam transaksi yang sama. */
   async create(input) {
-    const kode = cleanText(input.kode, 50).toUpperCase();
-    const body = { sku_code: kode, main_category: kategoriDariKode(kode), ...toProductBody(input), initial_qty: Number(input.stokAwal ?? 0) };
+    const body = { sku_code: input.kode.trim().toUpperCase(), ...toProductBody(input) };
+    if (input.stokAwal !== undefined) body.initial_qty = input.stokAwal;
     return toPatung(await withFieldErrors(http.post('/products', body)));
   },
 
@@ -163,6 +173,11 @@ export const patungApi = {
   /** DELETE /products/:id/image */
   async hapusFoto(id) {
     return toPatung(await http.delete(productUrl(id, '/image')));
+  },
+
+  async initialize(id, { stokFisik, alasan }) {
+    const body = { initial_qty: Number(stokFisik), reason: cleanText(alasan, 500) };
+    return toPatung(await withFieldErrors(http.post(productUrl(id, '/initialize-stock'), body)));
   },
 
   /** POST /products/:id/adjust-stock — stok opname; selisih dihitung server. */

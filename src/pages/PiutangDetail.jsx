@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -128,9 +128,9 @@ export default function PiutangDetail() {
                         {notaTerbuka.map((n) => (
                           <tr key={n.id}>
                             <td>
-                              <Link to={`/nota/${n.id}`} className="font-mono text-xs font-medium text-brand-700 hover:underline">
+                              <span className="font-mono text-xs font-medium">
                                 {n.no}
-                              </Link>
+                              </span>
                             </td>
                             <td className="whitespace-nowrap">{tanggal(n.tanggal)}</td>
                             <td className="whitespace-nowrap">{tanggal(n.jatuhTempo)}</td>

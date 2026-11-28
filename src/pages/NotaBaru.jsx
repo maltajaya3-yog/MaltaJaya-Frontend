@@ -28,7 +28,7 @@ const newLine = () => ({ key: ++lineSeq, kode: '', qty: '' });
 
 function TokoBaruModal({ onClose, onCreated }) {
   const toast = useToast();
-  const [form, setForm] = useState({ nama: '', kota: '', telepon: '' });
+  const [form, setForm] = useState({ kode: '', nama: '', kota: '', telepon: '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -36,6 +36,7 @@ function TokoBaruModal({ onClose, onCreated }) {
     e.preventDefault();
     e.stopPropagation(); // jangan ikut men-submit form nota
     const errs = {};
+    if (!form.kode.trim()) errs.kode = 'Kode toko wajib diisi.';
     if (!cleanText(form.nama, 80)) errs.nama = 'Nama toko wajib diisi.';
     if (!cleanText(form.kota, 40)) errs.kota = 'Kota wajib diisi.';
     if (form.telepon && !PHONE_PATTERN.test(form.telepon.trim())) errs.telepon = 'Nomor telepon tidak valid.';
@@ -70,6 +71,9 @@ function TokoBaruModal({ onClose, onCreated }) {
       }
     >
       <form id="toko-form" onSubmit={onSubmit} noValidate className="space-y-4">
+        <Field label="Kode toko" htmlFor="t-kode" error={errors.kode} required>
+          <Input id="t-kode" value={form.kode} maxLength={32} onChange={(e) => setForm({ ...form, kode: e.target.value })} {...invalidProps('t-kode', errors.kode)} />
+        </Field>
         <Field label="Nama toko" htmlFor="t-nama" error={errors.nama} required>
           <Input id="t-nama" value={form.nama} maxLength={80} onChange={(e) => setForm({ ...form, nama: e.target.value })} {...invalidProps('t-nama', errors.nama)} />
         </Field>
@@ -101,26 +105,42 @@ function NotaForm({ patung, tokoAwal }) {
   const [lines, setLines] = useState(() => [newLine()]);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const [konfirmasi, setKonfirmasi] = useState(null);
+  const [activeCode, setActiveCode] = useState('');
+  const lastRequest = useRef(null);
   const [tokoModal, setTokoModal] = useState(false);
   const kodeRefs = useRef(new Map());
 
   const byKode = useMemo(() => new Map(patung.map((p) => [p.kode, p])), [patung]);
 
-  const rows = lines.map((l) => {
-    const kode = l.kode.trim().toUpperCase();
-    const p = byKode.get(kode) ?? null;
-    const qty = isIntInRange(l.qty, 1, 10_000) ? Number(l.qty) : 0;
-    return { ...l, kodeNorm: kode, patung: p, qtyNum: qty, kurang: p && qty > p.stok ? qty - p.stok : 0 };
+  const rows = lines.map((line) => {
+    const kodeNorm = line.kode.trim().toUpperCase();
+    return {
+      ...line,
+      kodeNorm,
+      patung: byKode.get(kodeNorm) ?? null,
+      qtyNum: isIntInRange(line.qty, 1, 10_000) ? Number(line.qty) : 0,
+    };
   });
-  const total = rows.reduce((s, r) => s + (r.patung ? r.patung.harga * r.qtyNum : 0), 0);
-  const adaKekurangan = rows.some((r) => r.kurang > 0);
+  const quantityByCode = new Map();
+  rows.forEach((row) => quantityByCode.set(row.kodeNorm, (quantityByCode.get(row.kodeNorm) ?? 0) + row.qtyNum));
+  rows.forEach((row) => {
+    row.kurang = row.patung?.saldoAwalTerverifikasi ? Math.max(0, quantityByCode.get(row.kodeNorm) - row.patung.stok) : 0;
+  });
+  const total = rows.reduce((sum, row) => sum + (row.patung?.harga ?? 0) * row.qtyNum, 0);
+  const adaKekurangan = rows.some((row) => row.kurang > 0);
+  const belumSiap = rows.some((row) => row.patung && (!row.patung.saldoAwalTerverifikasi || row.patung.harga == null));
+  const options = patung.filter((p) => !activeCode || p.kode.includes(activeCode) || p.nama.toUpperCase().includes(activeCode)).slice(0, 30);
+  const pilihToko = (id, data = toko) => {
+    setTokoId(id);
+    setTempoHari(String(data.find((t) => t.id === id)?.tempoHari ?? 60));
+  };
 
   function updateLine(key, patch) {
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   }
 
   function addLine() {
+    if (lines.length >= 50) return;
     const l = newLine();
     setLines((ls) => [...ls, l]);
     requestAnimationFrame(() => kodeRefs.current.get(l.key)?.focus());
@@ -146,7 +166,7 @@ function NotaForm({ patung, tokoAwal }) {
     return Object.keys(e).length === 0;
   }
 
-  async function submit(kekuranganKeProduksi) {
+  async function submit() {
     setSaving(true);
     try {
       const payload = {
@@ -156,19 +176,17 @@ function NotaForm({ patung, tokoAwal }) {
         metode,
         tempoHari: Number(tempoHari),
         catatan,
-        items: rows.filter((r) => r.patung && r.qtyNum).map((r) => ({ kode: r.kodeNorm, qty: r.qtyNum })),
-        kekuranganKeProduksi,
+        items: rows.filter((r) => r.patung && r.qtyNum).map((r) => ({ productId: r.patung.id, qty: r.qtyNum })),
       };
-      const res = await toast.promise(api.nota.create(payload), {
+      const body = JSON.stringify(payload);
+      if (lastRequest.current?.body !== body) lastRequest.current = { body, id: crypto.randomUUID() };
+      const nota = await toast.promise(api.nota.create(payload, lastRequest.current.id), {
         loading: 'Menyimpan nota dan memotong stok…',
-        success: (r) =>
-          r.kebutuhan.length
-            ? `Nota ${r.nota.no} tersimpan. ${r.kebutuhan.length} kekurangan dicatat sebagai kebutuhan produksi.`
-            : `Nota ${r.nota.no} tersimpan. Stok sudah dipotong.`,
+        success: (result) => `Nota ${result.no} tersimpan. Stok sudah dipotong.`,
       });
-      navigate(`/nota/${res.nota.id}`, { replace: true });
+      navigate(`/nota/${nota.id}`, { replace: true });
     } catch {
-      setKonfirmasi(null);
+      // Pesan dari API ditampilkan melalui toast, isian tetap tersedia.
     } finally {
       setSaving(false);
     }
@@ -180,19 +198,15 @@ function NotaForm({ patung, tokoAwal }) {
       toast.error('Periksa kembali isian yang ditandai.');
       return;
     }
-    if (adaKekurangan) {
-      setKonfirmasi(rows.filter((r) => r.kurang > 0));
-      return;
-    }
-    submit(false);
+    if (!adaKekurangan && !belumSiap && !saving) submit();
   }
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       <datalist id="daftar-kode">
-        {patung.map((p) => (
+        {options.map((p) => (
           <option key={p.kode} value={p.kode}>
-            {p.nama} {p.ukuran} · stok {p.stok}
+            {p.nama} {p.ukuran} · {p.saldoAwalTerverifikasi ? `stok ${p.stok}` : 'belum ada saldo awal'}
           </option>
         ))}
       </datalist>
@@ -227,11 +241,11 @@ function NotaForm({ patung, tokoAwal }) {
           {tipe === 'toko' ? (
             <Field label="Toko" htmlFor="n-toko" error={errors.tokoId} required className="sm:col-span-2">
               <div className="flex gap-2">
-                <Select id="n-toko" value={tokoId} onChange={(e) => setTokoId(e.target.value)} {...invalidProps('n-toko', errors.tokoId)}>
+                <Select id="n-toko" value={tokoId} onChange={(e) => pilihToko(e.target.value)} {...invalidProps('n-toko', errors.tokoId)}>
                   <option value="">Pilih toko…</option>
                   {toko.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.nama} — {t.kota}
+                      {t.kode} — {t.nama}{t.kota ? ` · ${t.kota}` : ''}
                     </option>
                   ))}
                 </Select>
@@ -295,11 +309,15 @@ function NotaForm({ patung, tokoAwal }) {
                     ref={(el) => (el ? kodeRefs.current.set(r.key, el) : kodeRefs.current.delete(r.key))}
                     list="daftar-kode"
                     value={r.kode}
-                    maxLength={10}
+                    maxLength={50}
                     autoComplete="off"
                     placeholder="P-001"
                     className="font-mono uppercase"
-                    onChange={(e) => updateLine(r.key, { kode: e.target.value })}
+                    onFocus={() => setActiveCode(r.kodeNorm)}
+                    onChange={(e) => {
+                      updateLine(r.key, { kode: e.target.value });
+                      setActiveCode(e.target.value.trim().toUpperCase());
+                    }}
                     {...invalidProps(`kode-${r.key}`, kodeErr)}
                   />
                   {kodeErr && (
@@ -315,12 +333,12 @@ function NotaForm({ patung, tokoAwal }) {
                         {r.patung.nama} <span className="text-slate-500">{r.patung.ukuran}</span>
                       </p>
                       <p className={`text-xs ${r.kurang ? 'font-medium text-red-700' : 'text-slate-500'}`}>
-                        Stok tersedia: {angka(r.patung.stok)}
+                        {r.patung.saldoAwalTerverifikasi ? `Stok tersedia: ${angka(r.patung.stok)}` : 'Belum ada saldo awal'}
                         {r.kurang > 0 && ` · kurang ${angka(r.kurang)}`}
                       </p>
                     </>
                   ) : (
-                    <p className="text-slate-400">{r.kodeNorm.length >= 5 ? 'Kode tidak ditemukan' : 'Ketik kode untuk mengisi detail'}</p>
+                    <p className="text-slate-400">{r.kodeNorm ? 'Pilih SKU yang sesuai' : 'Ketik kode untuk mengisi detail'}</p>
                   )}
                 </div>
                 <div>
@@ -343,10 +361,12 @@ function NotaForm({ patung, tokoAwal }) {
                     </p>
                   )}
                 </div>
-                <p className="hidden pt-2 text-right text-sm tabular-nums text-slate-600 md:block">{r.patung ? rupiah(r.patung.harga) : '–'}</p>
+                <p className="pt-2 text-right text-sm tabular-nums text-slate-600">
+                  {r.patung?.harga != null ? rupiah(r.patung.harga) : r.patung ? 'Harga belum terverifikasi' : '–'}
+                </p>
                 <p className="col-span-2 text-right text-sm font-medium tabular-nums md:col-span-1 md:pt-2">
                   <span className="mr-2 text-xs font-normal text-slate-500 md:hidden">Subtotal</span>
-                  {r.patung && r.qtyNum ? rupiah(r.patung.harga * r.qtyNum) : '–'}
+                  {r.patung?.harga != null && r.qtyNum ? rupiah(r.patung.harga * r.qtyNum) : '–'}
                 </p>
                 <div className="col-start-2 row-start-1 flex justify-end md:col-start-auto md:row-start-auto md:pt-0.5">
                   <Button variant="ghost" size="sm" onClick={() => removeLine(r.key)} aria-label={`Hapus baris ${idx + 1}`}>
@@ -358,12 +378,12 @@ function NotaForm({ patung, tokoAwal }) {
           })}
         </ul>
         <div className="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <Button variant="secondary" size="sm" onClick={addLine}>
+          <Button variant="secondary" size="sm" onClick={addLine} disabled={lines.length >= 50}>
             <Plus className="size-4" aria-hidden="true" /> Tambah baris
           </Button>
           <div className="text-right">
             <p className="text-xs text-slate-500">Total</p>
-            <p className="text-lg font-semibold tabular-nums">{rupiah(total)}</p>
+            <p className="text-lg font-semibold tabular-nums">{belumSiap ? '–' : rupiah(total)}</p>
           </div>
         </div>
         {errors.items && <p className="px-4 pb-3 text-sm text-red-600">{errors.items}</p>}
@@ -373,10 +393,12 @@ function NotaForm({ patung, tokoAwal }) {
         <Notice tone="warning">
           <span className="inline-flex items-start gap-2">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            Ada barang yang jumlahnya melebihi stok. Saat disimpan, Anda bisa mengirim jumlah yang tersedia dulu dan mencatat kekurangannya sebagai kebutuhan produksi.
+            Jumlah pesanan melebihi stok tersedia. Sesuaikan jumlah barang sebelum menyimpan nota.
           </span>
         </Notice>
       )}
+
+      {belumSiap && <Notice tone="warning">Lengkapi harga jual dan saldo awal barang sebelum menyimpan nota.</Notice>}
 
       <Card bodyClassName="p-4">
         <Field label="Catatan (opsional)" htmlFor="n-catatan" hint="Tampil di nota cetak untuk bagian packing.">
@@ -388,59 +410,17 @@ function NotaForm({ patung, tokoAwal }) {
         <ButtonLink to="/nota" variant="secondary">
           Batal
         </ButtonLink>
-        <Button type="submit" loading={saving && !konfirmasi}>
+        <Button type="submit" loading={saving} disabled={adaKekurangan || belumSiap}>
           Simpan nota
         </Button>
       </div>
-
-      {konfirmasi && (
-        <Modal
-          open
-          onClose={() => !saving && setKonfirmasi(null)}
-          title="Stok tidak mencukupi"
-          description="Nota akan memuat jumlah yang tersedia. Kekurangan dicatat sebagai kebutuhan produksi dan dikirim menyusul."
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setKonfirmasi(null)} disabled={saving}>
-                Ubah jumlah
-              </Button>
-              <Button onClick={() => submit(true)} loading={saving}>
-                Simpan & catat kekurangan
-              </Button>
-            </>
-          }
-        >
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Barang</th>
-                <th className="num">Diminta</th>
-                <th className="num">Dikirim</th>
-                <th className="num">Ke produksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {konfirmasi.map((r) => (
-                <tr key={r.key}>
-                  <td>
-                    <span className="font-mono text-xs text-slate-500">{r.kodeNorm}</span> {r.patung.nama}
-                  </td>
-                  <td className="num">{r.qtyNum}</td>
-                  <td className="num">{r.patung.stok}</td>
-                  <td className="num font-medium text-red-700">{r.kurang}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Modal>
-      )}
 
       {tokoModal && (
         <TokoBaruModal
           onClose={() => setTokoModal(false)}
           onCreated={(t) => {
             setToko((list) => [...list, t]);
-            setTokoId(t.id);
+            pilihToko(t.id, [t]);
             setTokoModal(false);
           }}
         />
@@ -450,12 +430,12 @@ function NotaForm({ patung, tokoAwal }) {
 }
 
 export default function NotaBaru() {
-  const resource = useResource(() => Promise.all([api.katalogMock.list(), api.toko.list()]), []);
+  const resource = useResource(() => Promise.all([api.patung.list(), api.toko.list()]), []);
   return (
     <>
       <PageHeader
         title="Buat nota penjualan"
-        description="Ketik kode patung, detail barang terisi otomatis. Stok langsung terpotong saat nota disimpan."
+        description="Ketik kode barang, detail terisi otomatis. Stok langsung terpotong saat nota disimpan."
         actions={
           <ButtonLink to="/nota" variant="ghost">
             <ArrowLeft className="size-4" aria-hidden="true" /> Daftar nota

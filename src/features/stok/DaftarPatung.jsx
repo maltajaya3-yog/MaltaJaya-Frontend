@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { LayoutGrid, List, PackageOpen, Plus, Search } from 'lucide-react';
+import { useDebounced } from '../../hooks/useDebounced';
 import { useResource } from '../../hooks/useResource';
 import { api } from '../../services/api';
 import { angka, rupiah } from '../../lib/format';
 import { cx } from '../../lib/cx';
-import { AsyncContent, Button, Card, EmptyState, Input } from '../../components/ui';
+import { AsyncContent, Button, Card, EmptyState, Input, Pagination, Select } from '../../components/ui';
 import { AdjustModal } from './AdjustModal';
 import { HapusPatungDialog } from './HapusPatungDialog';
 import { PatungCard } from './PatungCard';
@@ -16,17 +17,17 @@ const VIEWS = [
   { value: 'tabel', label: 'Tampilan tabel', icon: List },
 ];
 
-function matches(p, query) {
-  return !query || p.kode.toLowerCase().includes(query) || p.nama.toLowerCase().includes(query);
-}
-
 /**
  * Daftar patung + semua aksi CRUD. `perm` = { canEdit, canEditRate, showPrice, showMutasi }.
  * Hanya satu dialog yang terbuka dalam satu waktu (state `dialog`).
  */
 export function DaftarPatung({ perm }) {
-  const resource = useResource(() => api.patung.list(), []);
   const [q, setQ] = useState('');
+  const [kategori, setKategori] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(24);
+  const query = useDebounced(q.trim());
+  const resource = useResource(() => api.patung.listPage({ q: query, kategori, page, limit }), [query, kategori, page, limit]);
   const [view, setView] = useState('kartu');
   const [dialog, setDialog] = useState(null); // { type: 'form' | 'adjust' | 'delete', patung? }
 
@@ -47,9 +48,16 @@ export function DaftarPatung({ perm }) {
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-          <Input aria-label="Cari patung" placeholder="Cari kode atau nama patung" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" maxLength={60} />
+          <Input aria-label="Cari barang" placeholder="Cari kode atau nama barang" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} className="pl-9" maxLength={60} />
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Select aria-label="Kategori barang" value={kategori} onChange={(e) => { setKategori(e.target.value); setPage(1); }} className="w-auto">
+            <option value="">Semua kategori</option>
+            <option value="patung">Patung</option>
+            <option value="salib">Salib</option>
+            <option value="perlengkapan">Perlengkapan</option>
+            <option value="lainnya">Lainnya</option>
+          </Select>
           <div className="inline-flex rounded-lg border border-slate-200/80 bg-white p-0.5" role="group" aria-label="Pilih tampilan">
             {VIEWS.map(({ value, label, icon: Icon }) => (
               <button
@@ -70,25 +78,25 @@ export function DaftarPatung({ perm }) {
           </div>
           {perm.canEdit && (
             <Button onClick={on.create}>
-              <Plus className="size-4" aria-hidden="true" /> Tambah patung
+              <Plus className="size-4" aria-hidden="true" /> Tambah barang
             </Button>
           )}
         </div>
       </div>
 
       <AsyncContent resource={resource}>
-        {(list) => {
-          if (list.length === 0) {
+        {({ rows, total, totalPages }) => {
+          if (total === 0) {
             return (
               <Card>
                 <EmptyState
                   icon={PackageOpen}
-                  title="Belum ada patung"
-                  description={perm.canEdit ? 'Tambahkan patung pertama beserta foto dan stok awalnya.' : 'Data patung belum diisi oleh bagian Inventory.'}
+                  title={query || kategori ? 'Tidak ada barang yang cocok' : 'Belum ada barang'}
+                  description={query || kategori ? 'Coba kata kunci atau kategori lain.' : 'Data barang belum diisi oleh bagian Inventory.'}
                   action={
                     perm.canEdit && (
                       <Button onClick={on.create}>
-                        <Plus className="size-4" aria-hidden="true" /> Tambah patung
+                        <Plus className="size-4" aria-hidden="true" /> Tambah barang
                       </Button>
                     )
                   }
@@ -96,30 +104,26 @@ export function DaftarPatung({ perm }) {
               </Card>
             );
           }
-          const query = q.trim().toLowerCase();
-          const rows = list.filter((p) => matches(p, query));
-          const totalStok = rows.reduce((s, p) => s + p.stok, 0);
+          const verified = rows.filter((p) => p.saldoAwalTerverifikasi);
+          const priced = verified.filter((p) => p.harga != null);
+          const totalStok = verified.reduce((s, p) => s + p.stok, 0);
           return (
             <>
               <p className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-500">
                 <span>
-                  Jenis: <strong className="font-semibold text-slate-900 tabular-nums">{angka(rows.length)}</strong>
+                  Jenis: <strong className="font-semibold text-slate-900 tabular-nums">{angka(total)}</strong>
                 </span>
                 <span>
-                  Total stok: <strong className="font-semibold text-slate-900 tabular-nums">{angka(totalStok)} unit</strong>
+                  Stok terverifikasi di halaman ini: <strong className="font-semibold text-slate-900 tabular-nums">{angka(totalStok)} unit</strong>
                 </span>
                 {perm.showPrice && (
                   <span>
-                    Nilai stok (harga jual):{' '}
-                    <strong className="font-semibold text-slate-900 tabular-nums">{rupiah(rows.reduce((s, p) => s + p.stok * p.harga, 0))}</strong>
+                    Nilai stok terverifikasi di halaman ini:{' '}
+                    <strong className="font-semibold text-slate-900 tabular-nums">{priced.length ? rupiah(priced.reduce((s, p) => s + p.stok * p.harga, 0)) : '–'}</strong>
                   </span>
                 )}
               </p>
-              {rows.length === 0 ? (
-                <Card>
-                  <EmptyState title="Tidak ada patung yang cocok" description="Coba kata kunci lain." />
-                </Card>
-              ) : view === 'kartu' ? (
+              {view === 'kartu' ? (
                 <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {rows.map((p) => (
                     <PatungCard key={p.id} patung={p} perm={perm} on={on} />
@@ -128,6 +132,7 @@ export function DaftarPatung({ perm }) {
               ) : (
                 <PatungTable rows={rows} perm={perm} on={on} />
               )}
+              <Pagination page={page} totalPages={totalPages} total={total} limit={limit} onPageChange={setPage} onLimitChange={(size) => { setLimit(size); setPage(1); }} limitOptions={[24, 48, 96]} />
             </>
           );
         }}

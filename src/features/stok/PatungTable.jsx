@@ -33,7 +33,7 @@ export function PatungTable({ rows, perm, on }) {
                   {p.nama} <span className="text-slate-500">{p.ukuran}</span>
                 </td>
                 <td className="text-slate-600">{p.bahan || '–'}</td>
-                {perm.showPrice && <td className="num">{rupiah(p.harga)}</td>}
+                {perm.showPrice && <td className="num">{p.harga == null ? 'Harga belum terverifikasi' : rupiah(p.harga)}</td>}
                 {perm.showPrice && <td className="num text-slate-600">{rupiah(p.tarifBorongan)}</td>}
                 <td className="num">
                   <StokValue patung={p} />
@@ -41,7 +41,7 @@ export function PatungTable({ rows, perm, on }) {
                 {perm.canEdit && (
                   <td>
                     <div className="flex justify-end gap-1">
-                      <Button variant="ghost" size="sm" onClick={() => on.adjust(p)} title="Sesuaikan stok">
+                      <Button variant="ghost" size="sm" onClick={() => on.adjust(p)} title={p.saldoAwalTerverifikasi ? 'Sesuaikan stok' : 'Verifikasi saldo awal'}>
                         <SlidersHorizontal className="size-3.5" aria-hidden="true" /> Sesuaikan
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => on.edit(p)} aria-label={`Ubah ${p.kode}`} title="Ubah data & foto">

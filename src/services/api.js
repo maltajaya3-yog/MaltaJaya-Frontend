@@ -1,6 +1,6 @@
 // Titik masuk API untuk seluruh halaman: `import { api } from '../services/api'`.
 //
-// - Modul yang SUDAH memakai backend sungguhan ada di ./modules (auth, stok).
+// - Modul yang SUDAH memakai backend sungguhan ada di ./modules (auth, stok, pelanggan, nota).
 // - Modul lain di file ini masih MOCK yang meniru backend `/api/v1` (setiap fungsi diberi
 //   komentar endpoint rencananya). Saat endpoint siap, pindahkan ke ./modules/<nama>.js
 //   lalu daftarkan di objek `api` di bawah; komponen React tidak perlu diubah.
@@ -10,24 +10,23 @@
 
 import { can } from '../config/roles';
 import { addDays, isValidISODate, monthKey, periodOf, shiftMonth, todayISO, diffDays } from '../lib/date';
-import { cleanText, KODE_PATTERN, MAX_RUPIAH, PHONE_PATTERN } from '../lib/validate';
+import { cleanText, MAX_RUPIAH } from '../lib/validate';
 import { ApiError } from './errors';
 import { clearDb, createSeed, loadDb, saveDb } from './mockDb';
 import { readSession } from './session';
 import { setHttpUnauthorizedHandler } from './http';
 import { akunApi } from './modules/akun';
 import { authApi } from './modules/auth';
+import { notaApi, tokoApi } from './modules/nota';
 import { mutasiApi, patungApi } from './modules/stok';
 import {
   addKas,
   boronganRows,
   createBatch,
   createKebutuhan,
-  createNota,
   currentNo,
   finishRepair,
   inspectBatch,
-  namaPembeli,
   nextId,
   payBorongan,
   payTetap,
@@ -145,104 +144,8 @@ export const api = {
     },
   },
 
-  toko: {
-    // GET /api/v1/toko
-    list() {
-      return call('nota.view', (d) => d.toko);
-    },
-
-    // POST /api/v1/toko
-    create(input) {
-      return call(
-        'toko.create',
-        (d) => {
-          const nama = reqText(input.nama, 'Nama toko', 80);
-          if (d.toko.some((t) => t.nama.toLowerCase() === nama.toLowerCase())) fail('Nama toko sudah terdaftar.', 'nama');
-          const telepon = cleanText(input.telepon, 20);
-          if (telepon && !PHONE_PATTERN.test(telepon)) fail('Nomor telepon tidak valid.', 'telepon');
-          const t = { id: nextId(d, 'toko'), nama, kota: reqText(input.kota, 'Kota', 40), telepon };
-          d.toko.push(t);
-          return t;
-        },
-        { write: true },
-      );
-    },
-  },
-
-  nota: {
-    // GET /api/v1/nota?q=&status=
-    list({ q = '', status = '' } = {}) {
-      return call('nota.view', (d, { today }) => {
-        const query = cleanText(q, 60).toLowerCase();
-        return d.nota
-          .map((n) => ({
-            ...n,
-            pembeli: namaPembeli(d, n),
-            status: statusNota(n, today),
-            sisa: sisaNota(n),
-            jumlahItem: n.items.reduce((s, i) => s + i.qty, 0),
-          }))
-          .filter((n) => (!query || n.no.toLowerCase().includes(query) || n.pembeli.toLowerCase().includes(query)) && (!status || n.status === status))
-          .reverse();
-      });
-    },
-
-    // GET /api/v1/nota/:id
-    get(id) {
-      return call('nota.view', (d, { today }) => {
-        const n = d.nota.find((x) => x.id === id);
-        if (!n) throw new ApiError(404, 'Nota tidak ditemukan.');
-        const toko = n.tokoId ? d.toko.find((t) => t.id === n.tokoId) : null;
-        return {
-          ...n,
-          toko,
-          pembeli: namaPembeli(d, n),
-          status: statusNota(n, today),
-          sisa: sisaNota(n),
-          pembayaran: d.pembayaran.filter((p) => p.notaId === id),
-        };
-      });
-    },
-
-    // POST /api/v1/nota
-    create(input) {
-      return call(
-        'nota.create',
-        (d, { oleh, today }) => {
-          const tanggal = reqDate(input.tanggal, 'Tanggal nota', { today });
-          const metode = input.metode === 'tempo' ? 'tempo' : 'tunai';
-          let tokoId = null;
-          let pelanggan = null;
-          if (input.tokoId) {
-            tokoId = String(input.tokoId);
-            if (!d.toko.some((t) => t.id === tokoId)) fail('Toko tidak ditemukan.', 'tokoId');
-          } else {
-            pelanggan = reqText(input.pelanggan, 'Nama pelanggan', 80);
-            if (metode === 'tempo') fail('Penjualan tempo hanya untuk toko rekanan terdaftar.', 'metode');
-          }
-          if (!Array.isArray(input.items) || input.items.length === 0) fail('Tambahkan minimal satu barang.');
-          if (input.items.length > 50) fail('Maksimal 50 baris barang per nota.');
-          const items = input.items.map((it, i) => {
-            const kode = cleanText(it.kode, 10).toUpperCase();
-            if (!KODE_PATTERN.test(kode)) fail(`Kode barang baris ${i + 1} tidak valid.`);
-            return { kode, qty: reqInt(it.qty, `Jumlah baris ${i + 1}`, 1, 10_000) };
-          });
-          return createNota(d, {
-            tanggal,
-            tokoId,
-            pelanggan,
-            items,
-            metode,
-            tempoHari: metode === 'tempo' ? reqInt(input.tempoHari ?? 60, 'Tempo', 7, 180) : null,
-            catatan: cleanText(input.catatan, 200),
-            kekuranganKeProduksi: input.kekuranganKeProduksi === true,
-            oleh,
-          });
-        },
-        { write: true },
-      );
-    },
-  },
+  toko: tokoApi,
+  nota: notaApi,
 
   produksi: {
     // GET /api/v1/kebutuhan-produksi

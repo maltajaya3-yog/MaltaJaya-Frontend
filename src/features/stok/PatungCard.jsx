@@ -38,11 +38,11 @@ export function PatungCard({ patung: p, perm, on }) {
           <>
             <div className="flex items-center justify-between px-3 py-2">
               <dt className="text-slate-500">Harga jual</dt>
-              <dd className="font-medium tabular-nums text-slate-900">{rupiah(p.harga)}</dd>
+              <dd className="font-medium tabular-nums text-slate-900">{p.harga == null ? 'Harga belum terverifikasi' : rupiah(p.harga)}</dd>
             </div>
             <div className="flex items-center justify-between px-3 py-2">
               <dt className="text-slate-500">Nilai stok</dt>
-              <dd className="font-semibold tabular-nums text-slate-900">{rupiah(p.stok * p.harga)}</dd>
+              <dd className="font-semibold tabular-nums text-slate-900">{p.harga == null || !p.saldoAwalTerverifikasi ? '–' : rupiah(p.stok * p.harga)}</dd>
             </div>
           </>
         )}
@@ -60,7 +60,7 @@ export function PatungCard({ patung: p, perm, on }) {
           )}
           {perm.canEdit && (
             <>
-              <button type="button" onClick={() => on.adjust(p)} className={ICON_BTN} aria-label={`Sesuaikan stok ${p.kode}`} title={`Sesuaikan stok (saat ini ${angka(p.stok)})`}>
+              <button type="button" onClick={() => on.adjust(p)} className={ICON_BTN} aria-label={`${p.saldoAwalTerverifikasi ? 'Sesuaikan stok' : 'Verifikasi saldo awal'} ${p.kode}`} title={p.saldoAwalTerverifikasi ? `Sesuaikan stok (saat ini ${angka(p.stok)})` : 'Verifikasi saldo awal'}>
                 <SlidersHorizontal className="size-3.5" />
               </button>
               <button type="button" onClick={() => on.edit(p)} className={ICON_BTN} aria-label={`Ubah ${p.kode}`} title="Ubah data & foto">

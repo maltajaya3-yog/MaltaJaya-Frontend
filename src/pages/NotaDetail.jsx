@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useResource } from '../hooks/useResource';
@@ -20,6 +20,7 @@ function NotaSheet({ nota }) {
           <p className="text-base font-semibold">NOTA PENJUALAN</p>
           <p className="font-mono text-xs">{nota.no}</p>
           <p className="text-xs text-slate-600">{tanggalPanjang(nota.tanggal)}</p>
+          {nota.toko?.kode && <p className="mt-1 text-xs font-semibold">Kode pelanggan {nota.toko.kode}</p>}
         </div>
       </header>
 
@@ -55,11 +56,11 @@ function NotaSheet({ nota }) {
         </thead>
         <tbody>
           {nota.items.map((it, i) => (
-            <tr key={it.kode} className="border-b border-slate-300">
+            <tr key={it.id} className="border-b border-slate-300">
               <td className="py-1.5 pr-2 align-top">{i + 1}</td>
               <td className="py-1.5 pr-2 align-top font-mono text-xs">{it.kode}</td>
               <td className="py-1.5 pr-2 align-top">
-                {it.nama} {it.ukuran}
+                {it.nama}
               </td>
               <td className="py-1.5 pr-2 text-right align-top tabular-nums">{angka(it.qty)}</td>
               <td className="py-1.5 pr-2 text-right align-top tabular-nums whitespace-nowrap">{rupiah(it.harga)}</td>
@@ -71,6 +72,12 @@ function NotaSheet({ nota }) {
           ))}
         </tbody>
         <tfoot>
+          {nota.ongkir > 0 && (
+            <>
+              <tr><td colSpan={5} className="pt-2 pr-2 text-right">Subtotal barang</td><td className="pt-2 pr-2 text-right">{rupiah(nota.subtotal)}</td><td /></tr>
+              <tr><td colSpan={5} className="pr-2 text-right">Ongkir</td><td className="pr-2 text-right">{rupiah(nota.ongkir)}</td><td /></tr>
+            </>
+          )}
           <tr>
             <td colSpan={3} className="pt-2 text-xs text-slate-600">
               Total {angka(nota.items.reduce((s, i) => s + i.qty, 0))} pcs
@@ -133,23 +140,19 @@ export default function NotaDetail() {
             <div className="flex flex-wrap items-center gap-2 print:hidden">
               <NotaStatus status={nota.status} />
               <Badge tone={nota.metode === 'tempo' ? 'brand' : 'neutral'}>{nota.metode === 'tempo' ? 'Tempo' : 'Tunai'}</Badge>
-              {nota.metode === 'tempo' && (
+              {nota.metode === 'tempo' && can('keuangan.view') && (
                 <span className="text-sm text-slate-600">
                   Sisa piutang <strong className="tabular-nums">{rupiah(nota.sisa)}</strong>
                 </span>
               )}
-              {nota.toko && can('keuangan.view') && (
-                <Link to={`/piutang/${nota.toko.id}`} className="text-sm font-medium text-brand-700 hover:underline">
-                  Buku piutang toko →
-                </Link>
-              )}
+
             </div>
 
             <div className="overflow-hidden rounded-lg border border-slate-200 shadow-sm print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
               <NotaSheet nota={nota} />
             </div>
 
-            {nota.metode === 'tempo' && (
+            {nota.metode === 'tempo' && can('keuangan.view') && (
               <Card title="Riwayat pembayaran" className="print:hidden">
                 {nota.pembayaran.length === 0 ? (
                   <p className="px-4 py-6 text-center text-sm text-slate-500">Belum ada pembayaran untuk nota ini.</p>
