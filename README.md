@@ -28,7 +28,8 @@ Semua ID data (juga di URL seperti `/nota/:id`) berupa UUID acak, bukan angka be
 | Nota, batch Produksi, inspeksi QC dan rework | Backend Express dan PostgreSQL |
 | Daftar piutang, buku piutang, dan pembayaran per nota | Backend Express dan PostgreSQL |
 | Kas bulanan dan transaksi manual | Backend Express dan PostgreSQL |
-| Kebutuhan produksi, payroll, analisis | Simulasi di browser (`src/services/api.js`) |
+| Absensi harian, draf payroll, dan pencatatan pembayarannya | Backend Express dan PostgreSQL |
+| Kebutuhan produksi, simulasi penghitungan payroll, analisis | Simulasi di browser (`src/services/api.js`) |
 
 ## Struktur kode
 
@@ -67,7 +68,7 @@ Data disimpan di `sessionStorage` (hilang saat tab ditutup). Hapus data situs un
    Jika stok kurang, nota memuat jumlah yang tersedia dan kekurangannya menjadi *kebutuhan produksi*. Nota bisa dicetak A4 (dengan kolom cek packing).
 2. **Produksi → QC → stok**: batch produksi masuk antrean QC; yang lolos menambah stok, yang belum layak kembali ke produksi.
 3. **Piutang**: nota tempo muncul pada daftar saldo dan buku piutang dari PostgreSQL. Pembayaran per nota mencatat kredit piutang dan pemasukan kas dalam satu transaksi.
-4. **Payroll 2 mingguan**: borongan = patung lolos QC × tarif per patung; gaji tetap = hari kerja × gaji harian. Simulasi payroll mencatat pembayaran pada data demo.
+4. **Payroll 2 mingguan**: Manager dapat memilih karyawan dari master, mencatat dan mengoreksi absensi, membuat draf dari absensi dan unit yang lolos QC, serta mencatat satu pengeluaran payroll di Kas Bulanan. Absensi terkunci setelah periode dibayar. Tab Simulasi memakai data contoh.
 5. **Kas bulanan**: saldo awal, pemasukan, pengeluaran, dan saldo akhir dari PostgreSQL. Penjualan tunai serta pembayaran piutang masuk otomatis. Kategori Operasional dan Paket COD tersedia untuk pencatatan manual.
 6. **Dasbor & risiko AI**: grafik penjualan/kas/umur piutang, prioritas penagihan, skor risiko per toko dan ringkasan naratif (keduanya masih **simulasi**, lihat di bawah).
 

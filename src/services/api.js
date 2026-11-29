@@ -21,6 +21,8 @@ import { notaApi, tokoApi } from './modules/nota';
 import { produksiApi, qcApi } from './modules/productionQc';
 import { piutangApi } from './modules/piutang';
 import { kasApi } from './modules/kas';
+import { payrollPeriodsApi } from './modules/payrollPeriods';
+import { attendanceApi } from './modules/attendance';
 import { mutasiApi, patungApi } from './modules/stok';
 import {
   boronganRows,
@@ -162,6 +164,8 @@ export const api = {
 
   piutang: piutangApi,
   kas: kasApi,
+  payrollPeriods: payrollPeriodsApi,
+  attendance: attendanceApi,
 
   payroll: {
     // GET /api/v1/payroll/periode
