@@ -25,7 +25,8 @@ Semua ID data (juga di URL seperti `/nota/:id`) berupa UUID acak, bukan angka be
 | Login / logout | Backend (`src/services/modules/auth.js`) |
 | Kelola akun (Owner & Manajer) | Backend (`src/services/modules/akun.js`) |
 | Patung & stok, foto produk, riwayat mutasi | Backend (`src/services/modules/stok.js`) |
-| Nota, produksi, QC, piutang, payroll, kas, analisis | Masih mock di browser (`src/services/api.js`) |
+| Nota, batch Produksi, inspeksi QC dan rework | Backend Express dan PostgreSQL |
+| Kebutuhan produksi, piutang, payroll, kas, analisis | Simulasi di browser (`src/services/api.js`) |
 
 ## Struktur kode
 

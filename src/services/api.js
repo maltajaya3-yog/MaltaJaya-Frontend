@@ -1,6 +1,6 @@
 // Titik masuk API untuk seluruh halaman: `import { api } from '../services/api'`.
 //
-// - Modul yang SUDAH memakai backend sungguhan ada di ./modules (auth, stok, pelanggan, nota).
+// - Modul backend ada di ./modules (auth, stok, pelanggan, nota, produksi, dan QC).
 // - Modul lain di file ini masih MOCK yang meniru backend `/api/v1` (setiap fungsi diberi
 //   komentar endpoint rencananya). Saat endpoint siap, pindahkan ke ./modules/<nama>.js
 //   lalu daftarkan di objek `api` di bawah; komponen React tidak perlu diubah.
@@ -18,22 +18,19 @@ import { setHttpUnauthorizedHandler } from './http';
 import { akunApi } from './modules/akun';
 import { authApi } from './modules/auth';
 import { notaApi, tokoApi } from './modules/nota';
+import { produksiApi, qcApi } from './modules/productionQc';
 import { mutasiApi, patungApi } from './modules/stok';
 import {
   addKas,
   boronganRows,
-  createBatch,
   createKebutuhan,
   currentNo,
-  finishRepair,
-  inspectBatch,
   nextId,
   payBorongan,
   payTetap,
   piutangPerToko,
   recordPayment,
   sisaNota,
-  statusBatch,
   statusNota,
 } from './domain';
 
@@ -148,6 +145,8 @@ export const api = {
   nota: notaApi,
 
   produksi: {
+    ...produksiApi,
+
     // GET /api/v1/kebutuhan-produksi
     kebutuhan() {
       return call('produksi.view', (d) =>
@@ -170,83 +169,9 @@ export const api = {
       );
     },
 
-    // GET /api/v1/produksi
-    batches() {
-      return call('produksi.view', (d) =>
-        d.batch
-          .map((b) => {
-            const p = d.patung.find((x) => x.kode === b.kode);
-            return { ...b, nama: p?.nama, ukuran: p?.ukuran, perajin: d.pekerja.find((w) => w.id === b.perajinId)?.nama, status: statusBatch(b) };
-          })
-          .reverse(),
-      );
-    },
-
-    // GET /api/v1/pekerja?tipe=borongan
-    perajin() {
-      return call('produksi.view', (d) => d.pekerja.filter((p) => p.tipe === 'borongan'));
-    },
-
-    // POST /api/v1/produksi
-    createBatch(input) {
-      return call(
-        'batch.create',
-        (d, { oleh, today }) =>
-          createBatch(d, {
-            tanggal: today,
-            kode: cleanText(input.kode, 10).toUpperCase(),
-            perajinId: String(input.perajinId ?? ''),
-            qty: reqInt(input.qty, 'Jumlah', 1, 1000),
-            kebutuhanId: input.kebutuhanId ? String(input.kebutuhanId) : null,
-            oleh,
-          }),
-        { write: true },
-      );
-    },
-
-    // POST /api/v1/produksi/:id/perbaikan-selesai
-    finishRepair(batchId, qty) {
-      return call('batch.repair', (d) => finishRepair(d, { batchId, qty: reqInt(qty, 'Jumlah', 1, 1000) }), { write: true });
-    },
   },
 
-  qc: {
-    // GET /api/v1/qc/antrean
-    antrean() {
-      return call('qc.view', (d) =>
-        d.batch
-          .filter((b) => b.menungguQc > 0)
-          .map((b) => ({ ...b, nama: d.patung.find((p) => p.kode === b.kode)?.nama, ukuran: d.patung.find((p) => p.kode === b.kode)?.ukuran, perajin: d.pekerja.find((w) => w.id === b.perajinId)?.nama })),
-      );
-    },
-
-    // GET /api/v1/qc
-    riwayat() {
-      return call('qc.view', (d) =>
-        d.qcLog
-          .slice(-150)
-          .reverse()
-          .map((l) => ({ ...l, nama: d.patung.find((p) => p.kode === l.kode)?.nama, perajin: d.pekerja.find((w) => w.id === l.perajinId)?.nama })),
-      );
-    },
-
-    // POST /api/v1/qc
-    inspect(input) {
-      return call(
-        'qc.inspect',
-        (d, { oleh, today }) =>
-          inspectBatch(d, {
-            batchId: String(input.batchId ?? ''),
-            lolos: reqInt(input.lolos, 'Jumlah lolos', 0, 1000),
-            perbaikan: reqInt(input.perbaikan, 'Jumlah perlu perbaikan', 0, 1000),
-            tanggal: today,
-            catatan: cleanText(input.catatan, 200),
-            oleh,
-          }),
-        { write: true },
-      );
-    },
-  },
+  qc: qcApi,
 
   piutang: {
     // GET /api/v1/piutang
