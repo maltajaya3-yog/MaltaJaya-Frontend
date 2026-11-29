@@ -1,6 +1,6 @@
 import { http } from '../http';
 
-function toToko(t) {
+export function toToko(t) {
   return { id: t.id, kode: t.customer_code, nama: t.name, kota: t.city ?? '', telepon: t.phone ?? '', tempoHari: t.default_term_days };
 }
 

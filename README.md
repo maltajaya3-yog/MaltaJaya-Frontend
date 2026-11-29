@@ -3,7 +3,7 @@
 Prototype antarmuka **Sistem Manajemen Operasional dan Administrasi Internal Maltajaya**
 (Capstone Asah 2026, tim A26-CS197). Dibangun dengan Vite + React + React Router + Tailwind CSS.
 
-> Semua data di aplikasi ini **sintetis** dan dibuat otomatis di browser. Tidak ada data riil Maltajaya di repositori ini.
+> Repositori ini berisi data contoh sintetis. Tabel di bawah menunjukkan modul yang terhubung ke backend dan modul yang memakai data simulasi di browser.
 
 ## Menjalankan
 
@@ -26,7 +26,9 @@ Semua ID data (juga di URL seperti `/nota/:id`) berupa UUID acak, bukan angka be
 | Kelola akun (Owner & Manajer) | Backend (`src/services/modules/akun.js`) |
 | Patung & stok, foto produk, riwayat mutasi | Backend (`src/services/modules/stok.js`) |
 | Nota, batch Produksi, inspeksi QC dan rework | Backend Express dan PostgreSQL |
-| Kebutuhan produksi, piutang, payroll, kas, analisis | Simulasi di browser (`src/services/api.js`) |
+| Daftar piutang, buku piutang, dan pembayaran per nota | Backend Express dan PostgreSQL |
+| Kas bulanan dan transaksi manual | Backend Express dan PostgreSQL |
+| Kebutuhan produksi, payroll, analisis | Simulasi di browser (`src/services/api.js`) |
 
 ## Struktur kode
 
@@ -64,9 +66,9 @@ Data disimpan di `sessionStorage` (hilang saat tab ditutup). Hapus data situs un
 1. **Nota → stok**: ketik kode patung, detail terisi otomatis; menyimpan nota memotong stok dan mencatat mutasi keluar.
    Jika stok kurang, nota memuat jumlah yang tersedia dan kekurangannya menjadi *kebutuhan produksi*. Nota bisa dicetak A4 (dengan kolom cek packing).
 2. **Produksi → QC → stok**: batch produksi masuk antrean QC; yang lolos menambah stok, yang belum layak kembali ke produksi.
-3. **Piutang**: nota tempo menjadi piutang per toko, dengan buku debit/kredit/saldo seperti file Excel UMKM. Pembayaran otomatis masuk kas.
-4. **Payroll 2 mingguan**: borongan = patung lolos QC × tarif per patung; gaji tetap = hari kerja × gaji harian. Pembayaran tercatat di kas.
-5. **Kas bulanan**: saldo awal, pemasukan, pengeluaran, saldo akhir; entri manual untuk paket COD, bahan baku, dsb.
+3. **Piutang**: nota tempo muncul pada daftar saldo dan buku piutang dari PostgreSQL. Pembayaran per nota mencatat kredit piutang dan pemasukan kas dalam satu transaksi.
+4. **Payroll 2 mingguan**: borongan = patung lolos QC × tarif per patung; gaji tetap = hari kerja × gaji harian. Simulasi payroll mencatat pembayaran pada data demo.
+5. **Kas bulanan**: saldo awal, pemasukan, pengeluaran, dan saldo akhir dari PostgreSQL. Penjualan tunai serta pembayaran piutang masuk otomatis. Kategori Operasional dan Paket COD tersedia untuk pencatatan manual.
 6. **Dasbor & risiko AI**: grafik penjualan/kas/umur piutang, prioritas penagihan, skor risiko per toko dan ringkasan naratif (keduanya masih **simulasi**, lihat di bawah).
 
 ## Struktur

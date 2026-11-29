@@ -1,6 +1,6 @@
 // Titik masuk API untuk seluruh halaman: `import { api } from '../services/api'`.
 //
-// - Modul backend ada di ./modules (auth, stok, pelanggan, nota, produksi, dan QC).
+// - Modul backend ada di ./modules (auth, stok, pelanggan, nota, produksi, QC, piutang, dan kas).
 // - Modul lain di file ini masih MOCK yang meniru backend `/api/v1` (setiap fungsi diberi
 //   komentar endpoint rencananya). Saat endpoint siap, pindahkan ke ./modules/<nama>.js
 //   lalu daftarkan di objek `api` di bawah; komponen React tidak perlu diubah.
@@ -9,8 +9,8 @@
 // validasi ulang input, dan perubahan data atomik (semua atau tidak sama sekali).
 
 import { can } from '../config/roles';
-import { addDays, isValidISODate, monthKey, periodOf, shiftMonth, todayISO, diffDays } from '../lib/date';
-import { cleanText, MAX_RUPIAH } from '../lib/validate';
+import { addDays, monthKey, periodOf, shiftMonth, todayISO, diffDays } from '../lib/date';
+import { cleanText } from '../lib/validate';
 import { ApiError } from './errors';
 import { clearDb, createSeed, loadDb, saveDb } from './mockDb';
 import { readSession } from './session';
@@ -19,9 +19,10 @@ import { akunApi } from './modules/akun';
 import { authApi } from './modules/auth';
 import { notaApi, tokoApi } from './modules/nota';
 import { produksiApi, qcApi } from './modules/productionQc';
+import { piutangApi } from './modules/piutang';
+import { kasApi } from './modules/kas';
 import { mutasiApi, patungApi } from './modules/stok';
 import {
-  addKas,
   boronganRows,
   createKebutuhan,
   currentNo,
@@ -29,9 +30,7 @@ import {
   payBorongan,
   payTetap,
   piutangPerToko,
-  recordPayment,
   sisaNota,
-  statusNota,
 } from './domain';
 
 export { ApiError };
@@ -113,18 +112,6 @@ function reqInt(value, label, min, max) {
   return n;
 }
 
-function reqDate(value, label, { notFuture = true, today } = {}) {
-  if (!isValidISODate(value)) fail(`${label} tidak valid.`);
-  if (notFuture && value > today) fail(`${label} tidak boleh di masa depan.`);
-  return value;
-}
-
-function reqText(value, label, max, { required = true } = {}) {
-  const v = cleanText(value, max);
-  if (required && !v) fail(`${label} wajib diisi.`);
-  return v;
-}
-
 /* ------------------------------------------------------------------ */
 /* Endpoint                                                            */
 /* ------------------------------------------------------------------ */
@@ -173,55 +160,8 @@ export const api = {
 
   qc: qcApi,
 
-  piutang: {
-    // GET /api/v1/piutang
-    summary() {
-      return call('keuangan.view', (d, { today }) => piutangPerToko(d, today));
-    },
-
-    // GET /api/v1/piutang/:tokoId  -> buku besar format debit/kredit seperti file Excel UMKM
-    ledger(tokoId) {
-      return call('keuangan.view', (d, { today }) => {
-        const toko = d.toko.find((t) => t.id === tokoId);
-        if (!toko) throw new ApiError(404, 'Toko tidak ditemukan.');
-        const notas = d.nota.filter((n) => n.tokoId === tokoId && n.metode === 'tempo');
-        const rows = [
-          ...notas.map((n) => ({ tanggal: n.tanggal, uraian: `Nota ${n.no}`, jatuhTempo: n.jatuhTempo, debit: n.total, kredit: 0, ref: n.id, urut: 0 })),
-          ...d.pembayaran
-            .filter((p) => p.tokoId === tokoId)
-            .map((p) => ({ tanggal: p.tanggal, uraian: `Pembayaran ${d.nota.find((n) => n.id === p.notaId)?.no ?? ''}${p.catatan ? ` · ${p.catatan}` : ''}`, debit: 0, kredit: p.jumlah, ref: p.notaId, urut: 1 })),
-        ].sort((a, b) => (a.tanggal === b.tanggal ? a.urut - b.urut : a.tanggal < b.tanggal ? -1 : 1));
-        let saldo = 0;
-        const buku = rows.map(({ urut: _urut, ...r }) => {
-          saldo += r.debit - r.kredit;
-          return { ...r, saldo };
-        });
-        return {
-          toko,
-          buku,
-          notaTerbuka: notas
-            .filter((n) => sisaNota(n) > 0)
-            .map((n) => ({ id: n.id, no: n.no, tanggal: n.tanggal, jatuhTempo: n.jatuhTempo, total: n.total, sisa: sisaNota(n), status: statusNota(n, today) })),
-        };
-      });
-    },
-
-    // POST /api/v1/piutang/pembayaran
-    bayar(input) {
-      return call(
-        'keuangan.edit',
-        (d, { oleh, today }) =>
-          recordPayment(d, {
-            notaId: String(input.notaId ?? ''),
-            jumlah: reqInt(input.jumlah, 'Jumlah bayar', 1, MAX_RUPIAH),
-            tanggal: reqDate(input.tanggal, 'Tanggal bayar', { today }),
-            catatan: cleanText(input.catatan, 120),
-            oleh,
-          }),
-        { write: true },
-      );
-    },
-  },
+  piutang: piutangApi,
+  kas: kasApi,
 
   payroll: {
     // GET /api/v1/payroll/periode
@@ -282,75 +222,6 @@ export const api = {
           if (!p) throw new ApiError(404, 'Karyawan tidak ditemukan.');
           p.gajiHarian = reqInt(gajiHarian, 'Gaji harian', 0, 10_000_000);
           return p;
-        },
-        { write: true },
-      );
-    },
-  },
-
-  kas: {
-    // GET /api/v1/kas/bulan
-    months() {
-      return call('keuangan.view', (d, { today }) => {
-        const first = d.kas.reduce((min, k) => (k.tanggal < min ? k.tanggal : min), today);
-        const out = [];
-        for (let m = monthKey(today); m >= monthKey(first); m = shiftMonth(m, -1)) out.push(m);
-        return out;
-      });
-    },
-
-    // GET /api/v1/kas?bulan=YYYY-MM
-    list(bulan) {
-      return call('keuangan.view', (d) => {
-        if (!/^\d{4}-\d{2}$/.test(bulan)) fail('Bulan tidak valid.');
-        const sign = (k) => (k.jenis === 'masuk' ? k.jumlah : -k.jumlah);
-        const saldoAwal = d.kas.filter((k) => monthKey(k.tanggal) < bulan).reduce((s, k) => s + sign(k), 0);
-        const entries = d.kas
-          .filter((k) => monthKey(k.tanggal) === bulan)
-          .sort((a, b) => (a.tanggal === b.tanggal ? (a.id < b.id ? -1 : 1) : a.tanggal < b.tanggal ? -1 : 1));
-        let saldo = saldoAwal;
-        const rows = entries.map((k) => {
-          saldo += sign(k);
-          return { ...k, saldo };
-        });
-        const masuk = entries.filter((k) => k.jenis === 'masuk').reduce((s, k) => s + k.jumlah, 0);
-        const keluar = entries.filter((k) => k.jenis === 'keluar').reduce((s, k) => s + k.jumlah, 0);
-        return { bulan, saldoAwal, masuk, keluar, saldoAkhir: saldoAwal + masuk - keluar, rows };
-      });
-    },
-
-    // POST /api/v1/kas
-    create(input) {
-      return call(
-        'keuangan.edit',
-        (d, { oleh, today }) => {
-          const KATEGORI = ['Paket COD', 'Operasional luar kantor', 'Bahan baku', 'Listrik & internet', 'Pemasukan lain', 'Pengeluaran lain'];
-          if (!KATEGORI.includes(input.kategori)) fail('Kategori tidak valid.', 'kategori');
-          return addKas(d, {
-            tanggal: reqDate(input.tanggal, 'Tanggal', { today }),
-            jenis: input.jenis === 'masuk' ? 'masuk' : 'keluar',
-            kategori: input.kategori,
-            uraian: reqText(input.uraian, 'Uraian', 120),
-            jumlah: reqInt(input.jumlah, 'Jumlah', 1, MAX_RUPIAH),
-            otomatis: false,
-            oleh,
-          });
-        },
-        { write: true },
-      );
-    },
-
-    // DELETE /api/v1/kas/:id  (hanya entri manual)
-    remove(id) {
-      return call(
-        'keuangan.edit',
-        (d) => {
-          const k = d.kas.find((x) => x.id === id);
-          if (!k) throw new ApiError(404, 'Entri kas tidak ditemukan.');
-          if (k.otomatis) fail('Entri otomatis (dari nota, piutang, atau payroll) tidak bisa dihapus manual.');
-          if (k.kategori === 'Saldo awal') fail('Saldo awal tidak bisa dihapus.');
-          d.kas = d.kas.filter((x) => x.id !== id);
-          return { id };
         },
         { write: true },
       );
