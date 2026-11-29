@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useResource } from '../hooks/useResource';
@@ -436,11 +436,7 @@ export default function NotaBaru() {
       <PageHeader
         title="Buat nota penjualan"
         description="Ketik kode barang, detail terisi otomatis. Stok langsung terpotong saat nota disimpan."
-        actions={
-          <ButtonLink to="/nota" variant="ghost">
-            <ArrowLeft className="size-4" aria-hidden="true" /> Daftar nota
-          </ButtonLink>
-        }
+        back={{ to: '/nota', label: 'Daftar nota' }}
       />
       <AsyncContent resource={resource}>{([patung, toko]) => <NotaForm patung={patung} tokoAwal={toko} />}</AsyncContent>
     </>

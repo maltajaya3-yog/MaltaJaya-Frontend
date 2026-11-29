@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Plus, Search } from 'lucide-react';
+import { Eye, Plus, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useResource } from '../hooks/useResource';
 import { useDebounced } from '../hooks/useDebounced';
@@ -66,16 +65,15 @@ export default function NotaList() {
                       <th className="num">Item</th>
                       <th className="num">Total</th>
                       <th>Status</th>
+                      <th className="w-0">
+                        <span className="sr-only">Aksi</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((n) => (
                       <tr key={n.id}>
-                        <td className="whitespace-nowrap">
-                          <Link to={`/nota/${n.id}`} className="font-mono text-xs font-medium text-brand-700 hover:underline">
-                            {n.no}
-                          </Link>
-                        </td>
+                        <td className="font-mono text-xs whitespace-nowrap">{n.no}</td>
                         <td className="whitespace-nowrap">{tanggal(n.tanggal)}</td>
                         <td>{n.pembeli}</td>
                         <td>
@@ -85,6 +83,11 @@ export default function NotaList() {
                         <td className="num font-medium">{rupiah(n.total)}</td>
                         <td>
                           <NotaStatus status={n.status} />
+                        </td>
+                        <td className="whitespace-nowrap">
+                          <ButtonLink to={`/nota/${n.id}`} variant="secondary" size="sm" aria-label={`Lihat detail nota ${n.no}`}>
+                            <Eye className="size-3.5" aria-hidden="true" /> Lihat detail
+                          </ButtonLink>
                         </td>
                       </tr>
                     ))}

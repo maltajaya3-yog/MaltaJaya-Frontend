@@ -23,8 +23,8 @@ function validateForm(form, { isEdit, canEditRate }) {
 
 /**
  * Tambah / ubah patung, termasuk foto produk.
- * Data patung disimpan dulu; foto diunggah setelahnya. Bila foto gagal, data tetap tersimpan
- * dan pengguna mendapat notifikasi untuk mencoba unggah ulang lewat tombol ubah.
+ * Data patung disimpan dulu, lalu foto. Keduanya dilaporkan dalam SATU notifikasi.
+ * Bila foto gagal, data tetap tersimpan dan pesannya menyarankan unggah ulang lewat tombol ubah.
  */
 export function PatungFormModal({ initial, canEditRate, onClose, onSaved }) {
   const toast = useToast();
@@ -37,14 +37,21 @@ export function PatungFormModal({ initial, canEditRate, onClose, onSaved }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   async function saveFoto(patung) {
-    if (foto.file) {
-      await toast.promise(api.patung.uploadFoto(patung.id, foto.file), {
-        loading: 'Mengunggah foto…',
-        success: 'Foto produk disimpan.',
-      });
-    } else if (foto.removed) {
-      await api.patung.hapusFoto(patung.id);
+    if (foto.file) await api.patung.uploadFoto(patung.id, foto.file);
+    else if (foto.removed) await api.patung.hapusFoto(patung.id);
+  }
+
+  /** Simpan data lalu foto. Gagal di foto -> error dengan `dataSaved` agar modal tetap ditutup. */
+  async function saveAll(payload) {
+    const saved = await (isEdit ? api.patung.update(initial.id, payload) : api.patung.create(payload));
+    try {
+      await saveFoto(saved);
+    } catch (err) {
+      const fotoErr = new Error(`Data produk tersimpan, tetapi foto gagal disimpan: ${err.message} Coba unggah ulang lewat tombol ubah.`);
+      fotoErr.dataSaved = true;
+      throw fotoErr;
     }
+    return saved;
   }
 
   async function onSubmit(e) {
@@ -65,21 +72,16 @@ export function PatungFormModal({ initial, canEditRate, onClose, onSaved }) {
       tarifBorongan: canEditRate ? Number(form.tarifBorongan) : undefined,
       stokAwal: form.stokAwal === '' ? undefined : Number(form.stokAwal),
     };
-    let saved;
     try {
-      saved = await toast.promise(isEdit ? api.patung.update(initial.id, payload) : api.patung.create(payload), {
-        loading: 'Menyimpan data patung…',
-        success: isEdit ? 'Data patung diperbarui.' : 'Patung baru ditambahkan.',
+      await toast.promise(saveAll(payload), {
+        loading: 'Menyimpan produk…',
+        success: isEdit ? 'Produk berhasil diperbarui.' : 'Produk berhasil disimpan.',
       });
     } catch (err) {
-      if (err.details?.field) setErrors({ [err.details.field]: err.message });
       setSaving(false);
+      if (err.dataSaved) onSaved(); // data sudah masuk, hanya fotonya yang gagal
+      else if (err.details?.field) setErrors({ [err.details.field]: err.message });
       return;
-    }
-    try {
-      await saveFoto(saved);
-    } catch {
-      // Notifikasi gagal sudah tampil; data patung tetap tersimpan.
     }
     setSaving(false);
     onSaved();
