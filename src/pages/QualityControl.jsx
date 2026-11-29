@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { useResource } from '../hooks/useResource';
 import { api } from '../services/api';
 import { tanggal } from '../lib/format';
+import { todayISO } from '../lib/date';
 import { cleanText, isIntInRange } from '../lib/validate';
 import { AsyncContent, Button, Card, EmptyState, Field, Input, invalidProps, Modal, PageHeader, TableWrap, Tabs } from '../components/ui';
 
@@ -12,29 +13,32 @@ function InspectModal({ batch, onClose, onSaved }) {
   const toast = useToast();
   const [lolos, setLolos] = useState(String(batch.menungguQc));
   const [perbaikan, setPerbaikan] = useState('0');
+  const [ditolak, setDitolak] = useState('0');
+  const [action] = useState(() => ({ request_id: crypto.randomUUID(), operation_date: todayISO() }));
   const [catatan, setCatatan] = useState('');
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
-  const nL = isIntInRange(lolos, 0, 1000) ? Number(lolos) : null;
-  const nP = isIntInRange(perbaikan, 0, 1000) ? Number(perbaikan) : null;
-  const sisa = nL !== null && nP !== null ? batch.menungguQc - nL - nP : null;
+  const nL = isIntInRange(lolos, 0, batch.menungguQc) ? Number(lolos) : null;
+  const nP = isIntInRange(perbaikan, 0, batch.menungguQc) ? Number(perbaikan) : null;
+  const nD = isIntInRange(ditolak, 0, batch.menungguQc) ? Number(ditolak) : null;
+  const sisa = nL !== null && nP !== null && nD !== null ? batch.menungguQc - nL - nP - nD : null;
 
   async function onSubmit(e) {
     e.preventDefault();
     const errs = {};
-    if (nL === null) errs.lolos = 'Isi angka 0 atau lebih.';
-    if (nP === null) errs.perbaikan = 'Isi angka 0 atau lebih.';
-    if (nL !== null && nP !== null) {
-      if (nL + nP === 0) errs.lolos = 'Isi jumlah lolos atau perlu perbaikan.';
-      else if (nL + nP > batch.menungguQc) errs.lolos = `Total diperiksa melebihi antrean (${batch.menungguQc}).`;
-    }
+    const batas = `Isi angka 0–${batch.menungguQc}.`;
+    if (nL === null) errs.lolos = batas;
+    if (nP === null) errs.perbaikan = batas;
+    if (nD === null) errs.ditolak = batas;
+    if (sisa === batch.menungguQc) errs.lolos = 'Isi hasil pemeriksaan untuk minimal satu unit.';
+    if (sisa < 0) errs.lolos = `Total diperiksa melebihi antrean (${batch.menungguQc}).`;
     if (nP > 0 && !cleanText(catatan, 200)) errs.catatan = 'Jelaskan bagian yang perlu diperbaiki.';
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
-      await toast.promise(api.qc.inspect({ batchId: batch.id, lolos: nL, perbaikan: nP, catatan }), {
+      await toast.promise(api.qc.inspect({ batchId: batch.id, lolos: nL, perbaikan: nP, ditolak: nD, catatan, action }), {
         loading: 'Menyimpan hasil QC…',
         success: nL > 0 ? `${nL} patung lolos QC dan menambah stok barang jadi.` : 'Hasil QC disimpan.',
       });
@@ -51,7 +55,7 @@ function InspectModal({ batch, onClose, onSaved }) {
       open
       onClose={onClose}
       title="Hasil pemeriksaan QC"
-      description={`${batch.id} · ${batch.nama} ${batch.ukuran} · perajin ${batch.perajin}`}
+      description={`${batch.no} · ${batch.nama} ${batch.ukuran} · perajin ${batch.perajin}`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -68,12 +72,15 @@ function InspectModal({ batch, onClose, onSaved }) {
           <span className="text-slate-500">Menunggu pemeriksaan</span>
           <span className="font-semibold tabular-nums">{batch.menungguQc} pcs</span>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Lolos QC" htmlFor="q-lolos" error={errors.lolos} hint="Menambah stok barang jadi">
             <Input id="q-lolos" type="number" inputMode="numeric" min={0} value={lolos} onChange={(e) => setLolos(e.target.value)} {...invalidProps('q-lolos', errors.lolos)} />
           </Field>
           <Field label="Perlu perbaikan" htmlFor="q-perbaikan" error={errors.perbaikan} hint="Dikembalikan ke produksi">
             <Input id="q-perbaikan" type="number" inputMode="numeric" min={0} value={perbaikan} onChange={(e) => setPerbaikan(e.target.value)} {...invalidProps('q-perbaikan', errors.perbaikan)} />
+          </Field>
+          <Field label="Ditolak" htmlFor="q-ditolak" error={errors.ditolak} hint="Dikeluarkan dari antrean QC">
+            <Input id="q-ditolak" type="number" inputMode="numeric" min={0} value={ditolak} onChange={(e) => setDitolak(e.target.value)} {...invalidProps('q-ditolak', errors.ditolak)} />
           </Field>
         </div>
         {sisa !== null && sisa > 0 && <p className="text-xs text-slate-500">{sisa} patung tetap di antrean untuk diperiksa nanti.</p>}
@@ -117,8 +124,8 @@ export default function QualityControl() {
                     <div key={b.id} className="card flex flex-col p-4">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="font-mono text-xs text-slate-500">
-                            {b.id} · {b.kode}
+                          <p className="font-mono text-xs break-all text-slate-500">
+                            {b.no} · {b.kode}
                           </p>
                           <p className="mt-0.5 font-medium text-slate-900">
                             {b.nama} <span className="font-normal text-slate-500">{b.ukuran}</span>
@@ -165,6 +172,7 @@ export default function QualityControl() {
                           <th>Perajin</th>
                           <th className="num">Lolos</th>
                           <th className="num">Perbaikan</th>
+                          <th className="num">Ditolak</th>
                           <th>Catatan</th>
                           <th>Pemeriksa</th>
                         </tr>
@@ -173,11 +181,12 @@ export default function QualityControl() {
                         {riwayat.map((l) => (
                           <tr key={l.id}>
                             <td className="whitespace-nowrap">{tanggal(l.tanggal)}</td>
-                            <td className="font-mono text-xs">{l.batchId}</td>
+                            <td className="font-mono text-xs">{l.batchNo}</td>
                             <td>{l.nama}</td>
                             <td className="whitespace-nowrap text-slate-600">{l.perajin}</td>
                             <td className="num font-medium text-emerald-700">{l.lolos || '–'}</td>
                             <td className={`num ${l.perbaikan ? 'font-medium text-red-700' : ''}`}>{l.perbaikan || '–'}</td>
+                            <td className="num">{l.ditolak || '–'}</td>
                             <td className="text-slate-600">{l.catatan || '–'}</td>
                             <td className="whitespace-nowrap text-slate-500">{l.oleh}</td>
                           </tr>

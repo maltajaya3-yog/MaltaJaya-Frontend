@@ -1,0 +1,213 @@
+import { useState } from 'react';
+import { useToast } from '../../context/ToastContext';
+import { useResource } from '../../hooks/useResource';
+import { angka, rupiah, tanggal } from '../../lib/format';
+import { AsyncContent, Badge, Button, ButtonLink, Card, EmptyState, Field, Modal, Notice, Select, TableWrap } from '../../components/ui';
+import { api } from '../../services/api';
+import { CreatePayrollDraft } from './CreatePayrollDraft';
+
+const STATUS = {
+  draft: ['Draf', 'neutral'],
+  finalized: ['Siap bayar', 'info'],
+  paid: ['Dibayar', 'success'],
+};
+const TYPES = { harian: 'Harian', borongan: 'Borongan', prodo: 'Prodo' };
+
+function SlipBasis({ item }) {
+  const source = item.source_details;
+  if (!source) return '—';
+  if (source.products) {
+    return source.products.map(({ sku, rate, quantity }) => (
+      <div key={sku}>{sku} · {angka(quantity)} unit × {rupiah(rate)}</div>
+    ));
+  }
+  return `${angka(item.days_worked)} hari × ${rupiah(source.daily_rate)}`;
+}
+
+function ConfirmPeriodPayment({ period, onClose, onSaved }) {
+  const toast = useToast();
+  const [saving, setSaving] = useState(false);
+
+  async function confirm() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await toast.promise(api.payrollPeriods.recordPayment(period.id, period.net_total), {
+        loading: 'Mencatat pembayaran periode…',
+        success: 'Pembayaran periode tercatat di Kas Bulanan.',
+      });
+      onSaved();
+    } catch (error) {
+      if (error.status === 409) onSaved();
+      else setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={() => !saving && onClose()}
+      title="Catat pembayaran payroll?"
+      description={period.period_name}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>Batal</Button>
+          <Button onClick={confirm} loading={saving}>Catat pembayaran</Button>
+        </>
+      }
+    >
+      <p className="text-sm text-slate-700">
+        Konfirmasikan setelah gaji dibayarkan. Kas Bulanan akan mencatat satu pengeluaran sebesar <strong>{rupiah(period.net_total)}</strong>.
+      </p>
+    </Modal>
+  );
+}
+
+function PeriodDetails({ id, canPay }) {
+  const toast = useToast();
+  const resource = useResource(() => api.payrollPeriods.detail(id), [id]);
+  const [confirming, setConfirming] = useState(null);
+  const [recalculating, setRecalculating] = useState(false);
+  const visible = resource.loading || resource.error ? { ...resource, data: null } : resource;
+
+  async function recalculate() {
+    if (recalculating) return;
+    setRecalculating(true);
+    try {
+      await toast.promise(api.payrollPeriods.recalculateDraft(id), {
+        loading: 'Menghitung ulang slip…',
+        success: 'Draf dihitung ulang.',
+      });
+      resource.reload();
+    } catch {
+      // Pesan kegagalan sudah ditampilkan oleh toast.
+    } finally {
+      setRecalculating(false);
+    }
+  }
+
+  return (
+    <>
+      <AsyncContent resource={visible}>
+        {(period) => {
+          const [label, tone] = STATUS[period.status];
+          const cash = period.cash_transaction;
+          return (
+            <Card title="Slip gaji periode">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm text-slate-500">Total gaji bersih</div>
+                  <div className="text-xl font-semibold tabular-nums">{rupiah(period.net_total)}</div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={tone}>{label}</Badge>
+                  {canPay && period.can_recalculate && (
+                    <Button variant="secondary" onClick={recalculate} loading={recalculating}>Hitung ulang draf</Button>
+                  )}
+                  {canPay && !period.payment_blocked_reason && (
+                    <Button onClick={() => setConfirming(period)} disabled={recalculating}>Catat pembayaran periode</Button>
+                  )}
+                  {cash && <ButtonLink to="/kas" variant="secondary">Buka Kas Bulanan</ButtonLink>}
+                </div>
+              </div>
+              {cash && (
+                <div className="mb-4">
+                  <Notice tone="info">Pengeluaran kas tercatat pada {tanggal(cash.transaction_date)} sebesar {rupiah(cash.amount)}.</Notice>
+                </div>
+              )}
+              {!cash && period.payment_blocked_reason && (
+                <div className="mb-4">
+                  <Notice tone="info">
+                    {period.status === 'paid' ? 'Periode ditandai dibayar. Bukti pengeluaran kas belum tersedia.' : period.payment_blocked_reason}
+                  </Notice>
+                </div>
+              )}
+              {period.items.length > 0 && (
+                <TableWrap>
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th>Pekerja</th>
+                        <th>Jenis</th>
+                        <th>Dasar hitung</th>
+                        <th className="num">Gaji bersih</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {period.items.map((item) => (
+                        <tr key={item.id}>
+                          <td>{item.full_name} <span className="text-xs text-slate-500">{item.employee_code}</span></td>
+                          <td>{TYPES[item.payroll_type]}</td>
+                          <td className="text-xs"><SlipBasis item={item} /></td>
+                          <td className="num">{rupiah(item.net_pay)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableWrap>
+              )}
+            </Card>
+          );
+        }}
+      </AsyncContent>
+      {confirming && (
+        <ConfirmPeriodPayment
+          period={confirming}
+          onClose={() => setConfirming(null)}
+          onSaved={() => {
+            setConfirming(null);
+            resource.reload();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+export function PayrollPeriods({ canPay }) {
+  const resource = useResource(api.payrollPeriods.periods, []);
+  const [selected, setSelected] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const visible = resource.loading || resource.error ? { ...resource, data: null } : resource;
+
+  return (
+    <div className="space-y-4">
+      {canPay && (
+        <div className="flex justify-end">
+          <Button onClick={() => setCreating(true)}>Buat draf payroll</Button>
+        </div>
+      )}
+      {creating && (
+        <CreatePayrollDraft
+          onClose={() => setCreating(false)}
+          onSaved={(id) => {
+            setCreating(false);
+            setSelected(id);
+            resource.reload();
+          }}
+        />
+      )}
+      <AsyncContent resource={visible}>
+        {(list) => {
+          const period = list.find(({ id }) => id === selected) ?? list[0];
+          if (!period) return <Card><EmptyState title="Belum ada rekap payroll tersimpan" /></Card>;
+
+          return (
+            <div className="space-y-4">
+              <div className="max-w-sm">
+                <Field label="Periode payroll" htmlFor="payroll-period">
+                  <Select id="payroll-period" value={period.id} onChange={(event) => setSelected(event.target.value)}>
+                    {list.map((row) => (
+                      <option key={row.id} value={row.id}>{row.period_name} · {tanggal(row.start_date)} – {tanggal(row.end_date)}</option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
+              <PeriodDetails key={period.id} id={period.id} canPay={canPay} />
+            </div>
+          );
+        }}
+      </AsyncContent>
+    </div>
+  );
+}

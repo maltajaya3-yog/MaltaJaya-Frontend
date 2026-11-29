@@ -1,0 +1,114 @@
+/* Tampilan notifikasi (Toastify) — lihat src/lib/notify.js. */
+
+.toastify.mj-toast {
+  --tone: #1e3a8a;
+  --tone-soft: #eef3fc;
+  width: min(92vw, 400px);
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgb(226 232 240);
+  border-radius: 14px;
+  background: #fff !important;
+  color: #0f172a;
+  font-family: inherit;
+  box-shadow:
+    0 20px 45px -18px rgb(15 23 42 / 0.35),
+    0 4px 12px -4px rgb(15 23 42 / 0.08);
+}
+.toastify.mj-toast--success { --tone: #059669; --tone-soft: #ecfdf5; }
+.toastify.mj-toast--error { --tone: #dc2626; --tone-soft: #fef2f2; }
+.toastify.mj-toast--info { --tone: #2d4ea8; --tone-soft: #eef3fc; }
+.toastify.mj-toast--loading { --tone: #475569; --tone-soft: #f1f5f9; }
+
+.mj-toast__body {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 14px 16px 16px;
+  border-left: 4px solid var(--tone);
+}
+
+.mj-toast__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: var(--tone-soft);
+  color: var(--tone);
+}
+.mj-toast__icon svg,
+.mj-toast__close svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mj-toast--loading .mj-toast__icon svg {
+  animation: mj-toast-spin 0.8s linear infinite;
+}
+
+.mj-toast__text {
+  flex: 1;
+  min-width: 0;
+  padding-top: 1px;
+}
+.mj-toast__title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+  color: var(--tone);
+}
+.mj-toast__message {
+  margin-top: 1px;
+  font-size: 0.8125rem;
+  line-height: 1.15rem;
+  color: #334155;
+  overflow-wrap: anywhere;
+}
+
+.mj-toast__close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -2px -2px 0 0;
+  border-radius: 8px;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.mj-toast__close:hover { background: #f1f5f9; color: #334155; }
+.mj-toast__close:focus-visible { outline: 2px solid var(--tone); outline-offset: 1px; }
+
+/* Garis waktu di bawah toast; berhenti saat kursor di atas toast (sama dengan timer Toastify). */
+.mj-toast__progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--tone);
+  opacity: 0.55;
+  transform-origin: left;
+  animation: mj-toast-progress linear forwards;
+}
+.toastify.mj-toast:hover .mj-toast__progress { animation-play-state: paused; }
+
+@keyframes mj-toast-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes mj-toast-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mj-toast__progress, .mj-toast--loading .mj-toast__icon svg { animation: none; }
+}
+
+@media print {
+  .toastify.mj-toast { display: none; }
+}

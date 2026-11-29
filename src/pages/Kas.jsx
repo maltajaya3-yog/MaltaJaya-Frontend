@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useResource } from '../hooks/useResource';
 import { api } from '../services/api';
+import { labelKategori } from '../services/modules/kas';
 import { monthKey, monthLabel, todayISO } from '../lib/date';
 import { rupiah, tanggal } from '../lib/format';
 import { cleanText, isIntInRange, MAX_RUPIAH } from '../lib/validate';
@@ -24,19 +25,21 @@ import {
 } from '../components/ui';
 
 const KATEGORI = {
-  keluar: ['Paket COD', 'Operasional luar kantor', 'Bahan baku', 'Listrik & internet', 'Pengeluaran lain'],
-  masuk: ['Pemasukan lain'],
+  keluar: ['paket_cod', 'operasional', 'lainnya'],
+  masuk: ['lainnya'],
 };
 
 function KasModal({ onClose, onSaved }) {
   const toast = useToast();
   const today = todayISO();
+  const [requestId] = useState(() => crypto.randomUUID());
   const [form, setForm] = useState({ tanggal: today, jenis: 'keluar', kategori: KATEGORI.keluar[0], uraian: '', jumlah: '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
   async function onSubmit(e) {
     e.preventDefault();
+    if (saving) return;
     const errs = {};
     if (!form.tanggal || form.tanggal > today) errs.tanggal = 'Tanggal tidak boleh di masa depan.';
     if (!cleanText(form.uraian, 120)) errs.uraian = 'Uraian wajib diisi.';
@@ -45,7 +48,7 @@ function KasModal({ onClose, onSaved }) {
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
-      await toast.promise(api.kas.create({ ...form, jumlah: Number(form.jumlah) }), { loading: 'Menyimpan transaksi…', success: 'Transaksi kas dicatat.' });
+      await toast.promise(api.kas.create({ ...form, requestId, jumlah: Number(form.jumlah) }), { loading: 'Menyimpan transaksi…', success: 'Transaksi kas dicatat.' });
       onSaved(monthKey(form.tanggal));
     } catch {
       setSaving(false);
@@ -55,12 +58,12 @@ function KasModal({ onClose, onSaved }) {
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={() => !saving && onClose()}
       title="Tambah transaksi kas"
-      description="Untuk transaksi di luar nota, piutang, dan payroll (yang sudah tercatat otomatis)."
+      description="Untuk transaksi seperti paket COD, bahan baku, dan biaya operasional."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
             Batal
           </Button>
           <Button type="submit" form="kas-form" loading={saving}>
@@ -79,7 +82,7 @@ function KasModal({ onClose, onSaved }) {
         <Field label="Kategori" htmlFor="k-kategori">
           <Select id="k-kategori" value={form.kategori} onChange={(e) => setForm({ ...form, kategori: e.target.value })}>
             {KATEGORI[form.jenis].map((k) => (
-              <option key={k}>{k}</option>
+              <option key={k} value={k}>{labelKategori(k, form.jenis)}</option>
             ))}
           </Select>
         </Field>
@@ -137,10 +140,11 @@ function DeleteModal({ entry, onClose, onDeleted }) {
 function BulanView({ bulan, canEdit, adding, onCloseAdd, onAdded }) {
   const resource = useResource(() => api.kas.list(bulan), [bulan]);
   const [deleting, setDeleting] = useState(null);
+  const cashReport = resource.loading || resource.error ? { ...resource, data: null } : resource;
 
   return (
     <>
-      <AsyncContent resource={resource}>
+      <AsyncContent resource={cashReport}>
         {(d) => {
           const perKategori = Object.entries(
             d.rows.filter((r) => r.jenis === 'keluar').reduce((acc, r) => ({ ...acc, [r.kategori]: (acc[r.kategori] ?? 0) + r.jumlah }), {}),
@@ -168,7 +172,7 @@ function BulanView({ bulan, canEdit, adding, onCloseAdd, onAdded }) {
                             <th className="num">Masuk</th>
                             <th className="num">Keluar</th>
                             <th className="num">Saldo</th>
-                            {canEdit && <th className="w-0" />}
+                    {canEdit && <th className="w-0" aria-label="Aksi" />}
                           </tr>
                         </thead>
                         <tbody>
@@ -187,7 +191,7 @@ function BulanView({ bulan, canEdit, adding, onCloseAdd, onAdded }) {
                               <td className="num font-medium">{rupiah(r.saldo)}</td>
                               {canEdit && (
                                 <td>
-                                  {!r.otomatis && r.kategori !== 'Saldo awal' && (
+                                  {!r.otomatis && (
                                     <Button variant="ghost" size="sm" onClick={() => setDeleting(r)} aria-label={`Hapus transaksi ${r.uraian}`}>
                                       <Trash2 className="size-3.5" aria-hidden="true" />
                                     </Button>
@@ -253,14 +257,14 @@ function BulanView({ bulan, canEdit, adding, onCloseAdd, onAdded }) {
 export default function Kas() {
   const { can } = useAuth();
   const months = useResource(() => api.kas.months(), []);
-  const [bulan, setBulan] = useState(monthKey(todayISO()));
+  const [bulan, setBulan] = useState(null);
   const [adding, setAdding] = useState(false);
 
   return (
     <>
       <PageHeader
         title="Kas bulanan"
-        description="Penjualan tunai, pembayaran piutang, dan payroll tercatat otomatis. Pengeluaran lain seperti paket COD dicatat manual."
+        description="Penjualan tunai dan pembayaran piutang tercatat otomatis. Pengeluaran seperti paket COD dicatat manual."
         actions={
           can('keuangan.edit') && (
             <Button onClick={() => setAdding(true)}>
@@ -270,32 +274,37 @@ export default function Kas() {
         }
       />
       <AsyncContent resource={months}>
-        {(list) => (
-          <>
-            <div className="mb-4 max-w-xs">
-              <Field label="Bulan" htmlFor="bulan">
-                <Select id="bulan" value={bulan} onChange={(e) => setBulan(e.target.value)}>
-                  {list.map((m) => (
-                    <option key={m} value={m}>
-                      {monthLabel(m)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-            <BulanView
-              bulan={bulan}
-              canEdit={can('keuangan.edit')}
-              adding={adding}
-              onCloseAdd={() => setAdding(false)}
-              onAdded={(m) => {
-                setAdding(false);
-                if (list.includes(m)) setBulan(m);
-                else months.reload();
-              }}
-            />
-          </>
-        )}
+        {(list) => {
+          const selected = bulan ?? list[0];
+          const options = list.includes(selected) ? list : [...list, selected].sort().reverse();
+          return (
+            <>
+              <div className="mb-4 max-w-xs">
+                <Field label="Bulan" htmlFor="bulan">
+                  <Select id="bulan" value={selected} onChange={(e) => setBulan(e.target.value)}>
+                    {options.map((m) => (
+                      <option key={m} value={m}>
+                        {monthLabel(m)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
+              <BulanView
+                key={selected}
+                bulan={selected}
+                canEdit={can('keuangan.edit')}
+                adding={adding}
+                onCloseAdd={() => setAdding(false)}
+                onAdded={(m) => {
+                  setAdding(false);
+                  setBulan(m);
+                  if (!list.includes(m)) months.reload();
+                }}
+              />
+            </>
+          );
+        }}
       </AsyncContent>
     </>
   );

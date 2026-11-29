@@ -18,7 +18,8 @@ import {
   sisaNota,
 } from './domain';
 
-export const DB_VERSION = 1;
+// Versi 2: semua ID berupa UUID (data versi lama dibuat ulang otomatis).
+export const DB_VERSION = 2;
 const STORAGE_KEY = 'mj_demo_db';
 const SEED_USER = 'Sistem (data awal)';
 
@@ -55,13 +56,13 @@ const TOKO = [
 const PELANGGAN_UMUM = ['Paroki Santo Yusup', 'Bpk. Antonius', 'Ibu Maria Ningsih', 'Kapel Susteran', 'Bpk. Yohanes'];
 
 const PEKERJA = [
-  { id: 'W01', nama: 'Sutrisno', tipe: 'borongan', jabatan: 'Perajin cetak & amplas', gajiHarian: 0 },
-  { id: 'W02', nama: 'Wahyudi', tipe: 'borongan', jabatan: 'Perajin cetak & amplas', gajiHarian: 0 },
-  { id: 'W03', nama: 'Suparmi', tipe: 'borongan', jabatan: 'Pengecat & perias', gajiHarian: 0 },
-  { id: 'W04', nama: 'Joko Santoso', tipe: 'borongan', jabatan: 'Perajin kayu', gajiHarian: 0 },
-  { id: 'K01', nama: 'Rina Astuti', tipe: 'tetap', jabatan: 'Admin nota & inventory', gajiHarian: 110_000 },
-  { id: 'K02', nama: 'Dewi Lestari', tipe: 'tetap', jabatan: 'Admin keuangan', gajiHarian: 115_000 },
-  { id: 'K03', nama: 'Bambang Riyadi', tipe: 'tetap', jabatan: 'Staf gudang barang jadi', gajiHarian: 95_000 },
+  { nama: 'Sutrisno', tipe: 'borongan', jabatan: 'Perajin cetak & amplas', gajiHarian: 0 },
+  { nama: 'Wahyudi', tipe: 'borongan', jabatan: 'Perajin cetak & amplas', gajiHarian: 0 },
+  { nama: 'Suparmi', tipe: 'borongan', jabatan: 'Pengecat & perias', gajiHarian: 0 },
+  { nama: 'Joko Santoso', tipe: 'borongan', jabatan: 'Perajin kayu', gajiHarian: 0 },
+  { nama: 'Rina Astuti', tipe: 'tetap', jabatan: 'Admin nota & inventory', gajiHarian: 110_000 },
+  { nama: 'Dewi Lestari', tipe: 'tetap', jabatan: 'Admin keuangan', gajiHarian: 115_000 },
+  { nama: 'Bambang Riyadi', tipe: 'tetap', jabatan: 'Staf gudang barang jadi', gajiHarian: 95_000 },
 ];
 
 function mulberry32(seed) {
@@ -89,12 +90,12 @@ function emptyDb() {
       stok: 0,
     })),
     toko: TOKO.map(([nama, kota], i) => ({
-      id: `T${String(i + 1).padStart(3, '0')}`,
+      id: crypto.randomUUID(),
       nama,
       kota,
       telepon: `0812-0000-${String(1001 + i)}`,
     })),
-    pekerja: PEKERJA.map((p) => ({ ...p })),
+    pekerja: PEKERJA.map((p) => ({ ...p, id: crypto.randomUUID() })),
     mutasi: [],
     nota: [],
     pembayaran: [],
@@ -249,7 +250,8 @@ export function createSeed() {
   // Contoh pekerjaan yang masih berjalan untuk demo halaman Produksi & QC.
   const kemarin = addDays(today, -1);
   createKebutuhan(db, { tanggal: kemarin, kode: 'P-007', qty: 10, sumber: 'manual', ref: 'Persiapan pesanan Natal', oleh });
-  const contoh = createBatch(db, { tanggal: addDays(today, -3), kode: 'P-002', perajinId: 'W03', qty: 8, oleh });
+  const suparmi = db.pekerja.find((p) => p.nama === 'Suparmi');
+  const contoh = createBatch(db, { tanggal: addDays(today, -3), kode: 'P-002', perajinId: suparmi.id, qty: 8, oleh });
   inspectBatch(db, { batchId: contoh.id, lolos: 5, perbaikan: 3, tanggal: kemarin, catatan: 'Periasan wajah kurang rapi', oleh });
 
   return db;

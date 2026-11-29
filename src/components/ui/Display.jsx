@@ -79,9 +79,14 @@ export function ErrorState({ error, onRetry }) {
   );
 }
 
-export function EmptyState({ title, description, action }) {
+export function EmptyState({ title, description, action, icon: Icon }) {
   return (
     <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
+      {Icon && (
+        <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+          <Icon className="size-6" aria-hidden="true" />
+        </div>
+      )}
       <p className="text-sm font-medium text-slate-700">{title}</p>
       {description && <p className="max-w-sm text-sm text-slate-500">{description}</p>}
       {action && <div className="mt-3">{action}</div>}

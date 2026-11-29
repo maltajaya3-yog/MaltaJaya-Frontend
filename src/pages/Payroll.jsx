@@ -6,6 +6,8 @@ import { useResource } from '../hooks/useResource';
 import { api } from '../services/api';
 import { angka, rupiah, tanggal } from '../lib/format';
 import { isIntInRange } from '../lib/validate';
+import { PayrollPeriods } from '../features/payroll/PayrollPeriods';
+import { Attendance } from '../features/payroll/Attendance';
 import {
   AsyncContent,
   Badge,
@@ -371,19 +373,14 @@ function PeriodeView({ periode, canPay }) {
   );
 }
 
-export default function Payroll() {
-  const { can } = useAuth();
+function PayrollSimulation({ canPay }) {
   const periods = useResource(() => api.payroll.periods(), []);
   const [selected, setSelected] = useState(null);
 
   return (
     <>
-      <PageHeader
-        title="Payroll"
-        description="Gaji borongan perajin dihitung otomatis dari patung yang lolos QC. Gaji tetap karyawan kantor dihitung dari hari kerja."
-      />
       <div className="mb-4">
-        <Notice tone="warning">Aturan gaji tetap (besaran harian dan cara rekap 2 mingguan) masih menunggu konfirmasi tertulis Manajer. Tarif dibuat sebagai parameter yang bisa diubah.</Notice>
+        <Notice tone="warning">Pembayaran di simulasi memakai data contoh dan tersimpan di browser. Aturan gaji tetap masih menunggu konfirmasi tertulis Manajer.</Notice>
       </div>
       <AsyncContent resource={periods}>
         {(list) => {
@@ -402,11 +399,31 @@ export default function Payroll() {
                   </Select>
                 </Field>
               </div>
-              <PeriodeView key={periode.key} periode={periode} canPay={can('keuangan.edit')} />
+              <PeriodeView key={periode.key} periode={periode} canPay={canPay} />
             </>
           );
         }}
       </AsyncContent>
+    </>
+  );
+}
+
+export default function Payroll() {
+  const { can } = useAuth();
+  const canPay = can('keuangan.edit');
+  const [tab, setTab] = useState('rekap');
+
+  return (
+    <>
+      <PageHeader title="Payroll" description="Tinjau slip gaji per periode dan catat pembayaran di Kas Bulanan." />
+      <Tabs label="Data payroll" value={tab} onChange={setTab} tabs={[
+        { value: 'rekap', label: 'Rekap tersimpan' },
+        { value: 'absensi', label: 'Absensi' },
+        { value: 'simulasi', label: 'Simulasi' },
+      ]} />
+      {tab === 'rekap' && <PayrollPeriods canPay={canPay} />}
+      {tab === 'absensi' && <Attendance canEdit={canPay} />}
+      {tab === 'simulasi' && <PayrollSimulation canPay={canPay} />}
     </>
   );
 }

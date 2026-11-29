@@ -22,7 +22,7 @@ export function isIntInRange(value, min, max) {
   return n !== null && n >= min && n <= max;
 }
 
-export const KODE_PATTERN = /^[A-Z]{1,3}-\d{3,4}$/;
+export const KODE_PATTERN = /^[A-Z0-9][A-Z0-9 ./-]{0,49}$/;
 export const PHONE_PATTERN = /^\+?[0-9\s-]{8,16}$/;
 
 export const MAX_RUPIAH = 1_000_000_000;

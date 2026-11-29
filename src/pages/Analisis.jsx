@@ -165,7 +165,7 @@ function RisikoAI() {
                   <Select value={run.id} onChange={(e) => setSelectedRun(e.target.value)} className="w-full sm:w-80">
                     {runs.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.id} · {waktu(r.waktu)} · {r.oleh}
+                        {r.no} · {waktu(r.waktu)} · {r.oleh}
                       </option>
                     ))}
                   </Select>

@@ -6,10 +6,10 @@ import { useToast } from '../context/ToastContext';
 import { useResource } from '../hooks/useResource';
 import { api } from '../services/api';
 import { angka, tanggal } from '../lib/format';
+import { todayISO } from '../lib/date';
 import { cleanText, isIntInRange } from '../lib/validate';
 import {
   AsyncContent,
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -91,26 +91,27 @@ function KebutuhanModal({ patung, onClose, onSaved }) {
   );
 }
 
-function BatchModal({ patung, perajin, kebutuhan, onClose, onSaved }) {
+function BatchModal({ patung, perajin, onClose, onSaved }) {
   const toast = useToast();
-  const [form, setForm] = useState({ kode: kebutuhan?.kode ?? '', qty: kebutuhan ? String(kebutuhan.qty) : '', perajinId: '' });
+  const [form, setForm] = useState({ productId: '', qty: '', perajinId: '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const canSubmit = patung.length > 0 && perajin.length > 0;
+  const missing = !patung.length ? 'Tambahkan produk aktif terlebih dahulu.' : 'Belum ada perajin borongan aktif.';
 
   async function onSubmit(e) {
     e.preventDefault();
     const errs = {};
-    if (!form.kode) errs.kode = 'Pilih patung.';
+    if (!form.productId) errs.productId = 'Pilih patung.';
     if (!form.perajinId) errs.perajinId = 'Pilih perajin.';
     if (!isIntInRange(form.qty, 1, 1000)) errs.qty = 'Isi jumlah 1–1000.';
-    else if (kebutuhan && Number(form.qty) < kebutuhan.qty) errs.qty = `Minimal ${kebutuhan.qty} pcs sesuai kebutuhan.`;
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
-      await toast.promise(api.produksi.createBatch({ ...form, qty: Number(form.qty), kebutuhanId: kebutuhan?.id ?? null }), {
+      await toast.promise(api.produksi.createBatch({ ...form, qty: Number(form.qty) }), {
         loading: 'Mencatat batch produksi…',
-        success: (b) => `Batch ${b.id} dicatat dan masuk antrean QC.`,
+        success: (b) => `Batch ${b.no} dicatat dan masuk antrean QC.`,
       });
       onSaved();
     } catch {
@@ -125,25 +126,26 @@ function BatchModal({ patung, perajin, kebutuhan, onClose, onSaved }) {
       open
       onClose={onClose}
       size="sm"
-      title={kebutuhan ? `Produksi untuk ${kebutuhan.id}` : 'Catat batch produksi'}
-      description="Patung yang selesai dicetak, diamplas, dicat, dan dirias. Batch akan diperiksa QC sebelum masuk stok."
+      title="Catat batch produksi"
+      description="Batch akan diperiksa QC sebelum barang masuk stok."
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Batal
           </Button>
-          <Button type="submit" form="batch-form" loading={saving}>
+          <Button type="submit" form="batch-form" loading={saving} disabled={!canSubmit}>
             Kirim ke QC
           </Button>
         </>
       }
     >
       <form id="batch-form" onSubmit={onSubmit} noValidate className="space-y-4">
-        <Field label="Patung" htmlFor="b-kode" error={errors.kode} required>
-          <Select id="b-kode" value={form.kode} disabled={Boolean(kebutuhan)} onChange={(e) => setForm({ ...form, kode: e.target.value })} {...invalidProps('b-kode', errors.kode)}>
+        {!canSubmit && <p role="status" className="text-sm text-slate-600">{missing}</p>}
+        <Field label="Patung" htmlFor="b-kode" error={errors.productId} required>
+          <Select id="b-kode" value={form.productId} onChange={(e) => setForm({ ...form, productId: e.target.value })} {...invalidProps('b-kode', errors.productId)}>
             <option value="">Pilih patung…</option>
             {patung.map((p) => (
-              <option key={p.kode} value={p.kode}>
+              <option key={p.id} value={p.id}>
                 {p.kode} · {p.nama} {p.ukuran}
               </option>
             ))}
@@ -154,12 +156,12 @@ function BatchModal({ patung, perajin, kebutuhan, onClose, onSaved }) {
             <option value="">Pilih perajin…</option>
             {perajin.map((w) => (
               <option key={w.id} value={w.id}>
-                {w.nama} — {w.jabatan}
+                {w.nama} · {w.kode}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Jumlah patung" htmlFor="b-qty" error={errors.qty} required hint={kebutuhan ? `Kebutuhan minimal ${kebutuhan.qty} pcs.` : undefined}>
+        <Field label="Jumlah patung" htmlFor="b-qty" error={errors.qty} required>
           <Input id="b-qty" type="number" inputMode="numeric" min={1} value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} {...invalidProps('b-qty', errors.qty)} />
         </Field>
       </form>
@@ -170,6 +172,7 @@ function BatchModal({ patung, perajin, kebutuhan, onClose, onSaved }) {
 function RepairModal({ batch, onClose, onSaved }) {
   const toast = useToast();
   const [qty, setQty] = useState(String(batch.perbaikan));
+  const [action] = useState(() => ({ request_id: crypto.randomUUID(), operation_date: todayISO() }));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -182,7 +185,7 @@ function RepairModal({ batch, onClose, onSaved }) {
     setError('');
     setSaving(true);
     try {
-      await toast.promise(api.produksi.finishRepair(batch.id, Number(qty)), {
+      await toast.promise(api.produksi.finishRepair(batch.id, Number(qty), action), {
         loading: 'Menyimpan…',
         success: `${qty} patung dikembalikan ke antrean QC.`,
       });
@@ -200,7 +203,7 @@ function RepairModal({ batch, onClose, onSaved }) {
       onClose={onClose}
       size="sm"
       title="Selesai diperbaiki"
-      description={`${batch.id} · ${batch.nama} ${batch.ukuran}`}
+      description={`${batch.no} · ${batch.nama} ${batch.ukuran}`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -221,7 +224,7 @@ function RepairModal({ batch, onClose, onSaved }) {
   );
 }
 
-function KebutuhanTab({ data, canCreate, canProduce, onStart, onCreate }) {
+function KebutuhanTab({ data, canCreate, onCreate }) {
   return (
     <Card
       title="Kebutuhan produksi"
@@ -233,8 +236,9 @@ function KebutuhanTab({ data, canCreate, canProduce, onStart, onCreate }) {
         )
       }
     >
+      <p className="mb-3 text-sm text-amber-800">Data simulasi kebutuhan. Untuk mengirim barang ke QC, gunakan tab Batch produksi.</p>
       {data.length === 0 ? (
-        <EmptyState title="Belum ada kebutuhan produksi" description="Kebutuhan muncul otomatis saat nota melebihi stok, atau diajukan manual oleh bagian Inventory." />
+        <EmptyState title="Belum ada pengajuan simulasi" />
       ) : (
         <TableWrap>
           <table className="tbl">
@@ -246,13 +250,12 @@ function KebutuhanTab({ data, canCreate, canProduce, onStart, onCreate }) {
                 <th className="num">Jumlah</th>
                 <th>Sumber</th>
                 <th>Status</th>
-                {canProduce && <th className="w-0" />}
               </tr>
             </thead>
             <tbody>
               {data.map((k) => (
                 <tr key={k.id}>
-                  <td className="font-mono text-xs">{k.id}</td>
+                  <td className="font-mono text-xs">{k.no}</td>
                   <td className="whitespace-nowrap">{tanggal(k.tanggal)}</td>
                   <td>
                     <span className="font-mono text-xs text-slate-500">{k.kode}</span> {k.nama} {k.ukuran}
@@ -261,17 +264,8 @@ function KebutuhanTab({ data, canCreate, canProduce, onStart, onCreate }) {
                   <td className="text-slate-600">{k.sumber === 'nota' ? `Kekurangan ${k.ref}` : k.ref || 'Pengajuan manual'}</td>
                   <td>
                     <KebutuhanStatus status={k.status} />
-                    {k.batchId && <span className="ml-1.5 font-mono text-xs text-slate-500">{k.batchId}</span>}
+                    {k.batchNo && <span className="ml-1.5 font-mono text-xs text-slate-500">{k.batchNo}</span>}
                   </td>
-                  {canProduce && (
-                    <td>
-                      {k.status === 'menunggu' && (
-                        <Button size="sm" variant="secondary" onClick={() => onStart(k)}>
-                          Mulai produksi
-                        </Button>
-                      )}
-                    </td>
-                  )}
                 </tr>
               ))}
             </tbody>
@@ -318,6 +312,7 @@ function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
                 <th className="num">Antre QC</th>
                 <th className="num">Perbaikan</th>
                 <th className="num">Lolos</th>
+                <th className="num">Ditolak</th>
                 <th>Status</th>
                 {canRepair && <th className="w-0" />}
               </tr>
@@ -325,14 +320,7 @@ function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
             <tbody>
               {rows.map((b) => (
                 <tr key={b.id}>
-                  <td className="font-mono text-xs">
-                    {b.id}
-                    {b.kebutuhanId && (
-                      <span className="ml-1.5 font-sans">
-                        <Badge tone="info">{b.kebutuhanId}</Badge>
-                      </span>
-                    )}
-                  </td>
+                  <td className="font-mono text-xs break-all">{b.no}</td>
                   <td className="whitespace-nowrap">{tanggal(b.tanggal)}</td>
                   <td>
                     {b.nama} <span className="text-slate-500">{b.ukuran}</span>
@@ -342,6 +330,7 @@ function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
                   <td className="num">{b.menungguQc || '–'}</td>
                   <td className={`num ${b.perbaikan ? 'font-medium text-red-700' : ''}`}>{b.perbaikan || '–'}</td>
                   <td className="num font-medium text-emerald-700">{b.lolos || '–'}</td>
+                  <td className="num">{b.ditolak || '–'}</td>
                   <td>
                     <BatchStatus status={b.status} />
                   </td>
@@ -365,18 +354,24 @@ function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
 }
 
 export default function Produksi() {
-  const { can } = useAuth();
-  const [tab, setTab] = useState('kebutuhan');
-  const [modal, setModal] = useState(null); // { type, payload }
-  const resource = useResource(
-    () => Promise.all([api.produksi.kebutuhan(), api.produksi.batches(), api.patung.list(), api.produksi.perajin()]),
-    [],
+  const { can, user } = useAuth();
+  const [tab, setTab] = useState('batch');
+  const [modal, setModal] = useState(null);
+  const canCreate = can('batch.create');
+  const canRequest = can('kebutuhan.create');
+  const production = useResource(
+    () => Promise.all([api.produksi.batches(), canCreate ? api.patung.list() : [], canCreate ? api.produksi.perajin() : []]),
+    [user.role],
+  );
+  const needs = useResource(
+    () => tab === 'kebutuhan' ? Promise.all([api.produksi.kebutuhan(), canRequest ? api.katalogMock.list() : []]) : Promise.resolve(null),
+    [tab, user.role],
   );
 
   const close = () => setModal(null);
-  const saved = () => {
-    setModal(null);
-    resource.reload();
+  const saved = (reload) => {
+    close();
+    reload();
   };
 
   return (
@@ -385,54 +380,55 @@ export default function Produksi() {
         title="Produksi"
         description={
           <>
-            Alur: kebutuhan produksi → batch dicatat → diperiksa di{' '}
+            Batch produksi dikirim ke{' '}
             {can('qc.view') ? (
-              <Link to="/qc" className="font-medium text-brand-700 hover:underline">
-                Quality Control
-              </Link>
-            ) : (
-              'Quality Control'
-            )}{' '}
-            → patung lolos menambah stok barang jadi.
+              <Link to="/qc" className="font-medium text-brand-700 hover:underline">Quality Control</Link>
+            ) : 'Quality Control'}.
+            Barang yang lolos masuk stok barang jadi.
           </>
         }
       />
-      <AsyncContent resource={resource}>
-        {([kebutuhan, batches, patung, perajin]) => (
-          <>
-            <Tabs
-              label="Bagian produksi"
-              value={tab}
-              onChange={setTab}
-              tabs={[
-                { value: 'kebutuhan', label: 'Kebutuhan', count: kebutuhan.filter((k) => k.status === 'menunggu').length },
-                { value: 'batch', label: 'Batch produksi', count: batches.filter((b) => b.status !== 'selesai').length },
-              ]}
-            />
-            {tab === 'kebutuhan' ? (
-              <KebutuhanTab
-                data={kebutuhan}
-                canCreate={can('kebutuhan.create')}
-                canProduce={can('batch.create')}
-                onCreate={() => setModal({ type: 'kebutuhan' })}
-                onStart={(k) => setModal({ type: 'batch', payload: k })}
-              />
-            ) : (
+      <Tabs
+        label="Bagian produksi"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: 'batch', label: 'Batch produksi' },
+          { value: 'kebutuhan', label: 'Kebutuhan (simulasi)' },
+        ]}
+      />
+      {tab === 'batch' ? (
+        <AsyncContent resource={production}>
+          {([batches, patung, perajin]) => (
+            <>
               <BatchTab
                 data={batches}
-                canCreate={can('batch.create')}
+                canCreate={canCreate}
                 canRepair={can('batch.repair')}
                 onCreate={() => setModal({ type: 'batch' })}
-                onRepair={(b) => setModal({ type: 'repair', payload: b })}
+                onRepair={(batch) => setModal({ type: 'repair', batch })}
               />
-            )}
-
-            {modal?.type === 'kebutuhan' && <KebutuhanModal patung={patung} onClose={close} onSaved={saved} />}
-            {modal?.type === 'batch' && <BatchModal patung={patung} perajin={perajin} kebutuhan={modal.payload} onClose={close} onSaved={saved} />}
-            {modal?.type === 'repair' && <RepairModal batch={modal.payload} onClose={close} onSaved={saved} />}
-          </>
-        )}
-      </AsyncContent>
+              {modal?.type === 'batch' && (
+                <BatchModal patung={patung} perajin={perajin} onClose={close} onSaved={() => saved(production.reload)} />
+              )}
+              {modal?.type === 'repair' && (
+                <RepairModal batch={modal.batch} onClose={close} onSaved={() => saved(production.reload)} />
+              )}
+            </>
+          )}
+        </AsyncContent>
+      ) : (
+        <AsyncContent resource={needs}>
+          {([kebutuhan, patung]) => (
+            <>
+              <KebutuhanTab data={kebutuhan} canCreate={canRequest} onCreate={() => setModal({ type: 'kebutuhan' })} />
+              {modal?.type === 'kebutuhan' && (
+                <KebutuhanModal patung={patung} onClose={close} onSaved={() => saved(needs.reload)} />
+              )}
+            </>
+          )}
+        </AsyncContent>
+      )}
     </>
   );
 }

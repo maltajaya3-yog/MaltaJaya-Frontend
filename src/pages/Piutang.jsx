@@ -15,7 +15,7 @@ export default function Piutang() {
     <>
       <PageHeader
         title="Transaksi & piutang toko"
-        description="Penjualan tempo tercatat sebagai piutang per toko. Pembayaran yang dicatat di sini otomatis masuk ke kas."
+        description="Lihat saldo buku piutang dan tagihan nota tempo setiap toko."
         actions={
           <ButtonLink to="/nota" variant="secondary">
             Semua transaksi penjualan
@@ -24,11 +24,12 @@ export default function Piutang() {
       />
       <AsyncContent resource={resource}>
         {(list) => {
-          const total = list.reduce((s, r) => s + r.sisa, 0);
+          const total = list.reduce((s, r) => s + Math.max(0, r.sisa), 0);
           const lewat = list.reduce((s, r) => s + r.lewatJatuhTempo, 0);
           const query = q.trim().toLowerCase();
           const rows = list
-            .filter((r) => (!hanyaAda || r.sisa > 0) && (!query || r.toko.nama.toLowerCase().includes(query) || r.toko.kota.toLowerCase().includes(query)))
+            .filter((r) => (!hanyaAda || r.sisa > 0) &&
+              (!query || [r.toko.kode, r.toko.nama, r.toko.kota].some((part) => part.toLowerCase().includes(query))))
             .sort((a, b) => b.lewatJatuhTempo - a.lewatJatuhTempo || b.sisa - a.sisa);
           return (
             <div className="space-y-4">
@@ -44,7 +45,7 @@ export default function Piutang() {
                   <div className="flex w-full flex-wrap items-center gap-3">
                     <div className="relative min-w-48 flex-1">
                       <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                      <Input aria-label="Cari toko" placeholder="Cari nama toko atau kota" value={q} onChange={(e) => setQ(e.target.value)} className="h-8 py-1 pl-8" maxLength={60} />
+                      <Input aria-label="Cari toko" placeholder="Cari kode, nama toko, atau kota" value={q} onChange={(e) => setQ(e.target.value)} className="h-8 py-1 pl-8" maxLength={60} />
                     </div>
                     <label className="flex items-center gap-2 text-sm text-slate-600">
                       <input type="checkbox" checked={hanyaAda} onChange={(e) => setHanyaAda(e.target.checked)} className="size-4 rounded border-slate-300 accent-brand-700" />
@@ -64,7 +65,7 @@ export default function Piutang() {
                           <th className="num">Sisa piutang</th>
                           <th className="num">Lewat jatuh tempo</th>
                           <th className="num">Nota terbuka</th>
-                          <th>Jatuh tempo terdekat</th>
+                          <th>Jatuh tempo tertua</th>
                           <th className="num">Terlambat</th>
                         </tr>
                       </thead>
@@ -75,7 +76,7 @@ export default function Piutang() {
                               <Link to={`/piutang/${r.toko.id}`} className="font-medium text-brand-700 hover:underline">
                                 {r.toko.nama}
                               </Link>
-                              <p className="text-xs text-slate-500">{r.toko.kota}</p>
+                              <p className="text-xs text-slate-500">{[r.toko.kode, r.toko.kota].filter(Boolean).join(' · ')}</p>
                             </td>
                             <td className="num font-medium">{rupiah(r.sisa)}</td>
                             <td className={`num ${r.lewatJatuhTempo ? 'font-medium text-red-700' : 'text-slate-400'}`}>{r.lewatJatuhTempo ? rupiah(r.lewatJatuhTempo) : '–'}</td>
