@@ -1,10 +1,10 @@
 import { useParams } from 'react-router-dom';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useResource } from '../hooks/useResource';
 import { api } from '../services/api';
 import { angka, rupiah, tanggal, tanggalPanjang, terbilang } from '../lib/format';
-import { AsyncContent, Badge, Button, ButtonLink, Card, PageHeader, TableWrap } from '../components/ui';
+import { AsyncContent, Badge, Button, Card, PageHeader, TableWrap } from '../components/ui';
 import { NotaStatus } from '../components/StatusBadge';
 
 function NotaSheet({ nota }) {
@@ -121,17 +121,13 @@ export default function NotaDetail() {
     <>
       <PageHeader
         title="Detail nota"
+        back={{ to: '/nota', label: 'Daftar nota' }}
         actions={
-          <>
-            <ButtonLink to="/nota" variant="ghost">
-              <ArrowLeft className="size-4" aria-hidden="true" /> Daftar nota
-            </ButtonLink>
-            {resource.data && (
-              <Button onClick={() => window.print()}>
-                <Printer className="size-4" aria-hidden="true" /> Cetak A4
-              </Button>
-            )}
-          </>
+          resource.data && (
+            <Button onClick={() => window.print()}>
+              <Printer className="size-4" aria-hidden="true" /> Cetak A4
+            </Button>
+          )
         }
       />
       <AsyncContent resource={resource}>

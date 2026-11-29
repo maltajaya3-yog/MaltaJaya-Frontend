@@ -1,13 +1,20 @@
-import { CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
 import { cx } from '../../lib/cx';
 import { Button } from './Button';
 
-export function PageHeader({ title, description, actions }) {
+/** `back`: { to, label } -> tautan kembali kecil di kiri, tepat di bawah judul. */
+export function PageHeader({ title, description, actions, back }) {
   return (
     <div className="mb-6 flex flex-col gap-3 border-b border-slate-200/80 pb-5 sm:flex-row sm:items-end sm:justify-between print:hidden">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-slate-500">{description}</p>}
+        {back && (
+          <Link to={back.to} className="mt-2 inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-brand-700">
+            <ArrowLeft className="size-4" aria-hidden="true" /> {back.label}
+          </Link>
+        )}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
