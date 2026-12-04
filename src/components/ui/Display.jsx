@@ -132,7 +132,9 @@ export function Tabs({ tabs, value, onChange, label }) {
 }
 
 export function TableWrap({ children }) {
-  return <div className="overflow-x-auto">{children}</div>;
+  // `relative` agar teks sr-only (position: absolute) di header ikut terpotong
+  // area scroll dan tidak melebarkan halaman di layar sempit.
+  return <div className="relative overflow-x-auto">{children}</div>;
 }
 
 export function Notice({ tone = 'info', children }) {

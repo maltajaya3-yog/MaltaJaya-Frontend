@@ -94,7 +94,9 @@ export default function NotaList() {
                   </tbody>
                 </table>
               </TableWrap>
-              <Pagination page={page} totalPages={totalPages} total={total} limit={limit} onPageChange={setPage} onLimitChange={(size) => { setLimit(size); setPage(1); }} />
+              <div className="border-t border-slate-100 px-5 py-3">
+                <Pagination page={page} totalPages={totalPages} total={total} limit={limit} onPageChange={setPage} onLimitChange={(size) => { setLimit(size); setPage(1); }} />
+              </div>
               </>
             )
           }
