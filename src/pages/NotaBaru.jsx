@@ -108,6 +108,8 @@ function NotaForm({ patung, tokoAwal }) {
   const [activeCode, setActiveCode] = useState('');
   const lastRequest = useRef(null);
   const [tokoModal, setTokoModal] = useState(false);
+  const [mengajukan, setMengajukan] = useState(false);
+  const [diajukan, setDiajukan] = useState(null); // { key, nomor: [] } kekurangan yang sudah diajukan
   const kodeRefs = useRef(new Map());
 
   const byKode = useMemo(() => new Map(patung.map((p) => [p.kode, p])), [patung]);
@@ -128,6 +130,10 @@ function NotaForm({ patung, tokoAwal }) {
   });
   const total = rows.reduce((sum, row) => sum + (row.patung?.harga ?? 0) * row.qtyNum, 0);
   const adaKekurangan = rows.some((row) => row.kurang > 0);
+  // Kekurangan per barang (baris dengan kode sama dijumlahkan).
+  const kekurangan = [...new Map(rows.filter((r) => r.kurang > 0).map((r) => [r.kodeNorm, { productId: r.patung.id, kode: r.kodeNorm, qty: r.kurang }])).values()];
+  const kekuranganKey = kekurangan.map((k) => `${k.kode}:${k.qty}`).join('|');
+  const sudahDiajukan = diajukan?.key === kekuranganKey;
   const belumSiap = rows.some((row) => row.patung && (!row.patung.saldoAwalTerverifikasi || row.patung.harga == null));
   const options = patung.filter((p) => !activeCode || p.kode.includes(activeCode) || p.nama.toUpperCase().includes(activeCode)).slice(0, 30);
   const pilihToko = (id, data = toko) => {
@@ -148,6 +154,47 @@ function NotaForm({ patung, tokoAwal }) {
 
   function removeLine(key) {
     setLines((ls) => (ls.length === 1 ? [newLine()] : ls.filter((l) => l.key !== key)));
+  }
+
+  async function ajukanKekurangan() {
+    const pembeli = tipe === 'toko' ? toko.find((t) => t.id === tokoId)?.nama : cleanText(pelanggan, 80);
+    setMengajukan(true);
+    try {
+      const rowsKb = await toast.promise(
+        api.produksi.createKebutuhan(kekurangan.map((k) => ({
+          productId: k.productId,
+          qty: k.qty,
+          sumber: 'nota',
+          catatan: `Kekurangan pesanan${pembeli ? ` ${pembeli}` : ''} tanggal ${tanggal}`,
+        }))),
+        {
+          loading: 'Mengajukan kekurangan ke Produksi…',
+          success: (list) => `${list.length} kebutuhan produksi diajukan (${list.map((k) => k.no).join(', ')}).`,
+        },
+      );
+      setDiajukan({ key: kekuranganKey, nomor: rowsKb.map((k) => k.no) });
+    } catch {
+      // ditampilkan oleh toast
+    } finally {
+      setMengajukan(false);
+    }
+  }
+
+  /** Turunkan jumlah tiap baris agar tidak melebihi stok; baris yang tidak kebagian stok dihapus. */
+  function sesuaikanKeStok() {
+    setLines((ls) => {
+      const sisa = new Map();
+      const next = ls.flatMap((l) => {
+        const kode = l.kode.trim().toUpperCase();
+        const p = byKode.get(kode);
+        if (!p?.saldoAwalTerverifikasi || !isIntInRange(l.qty, 1, 10_000)) return [l];
+        const tersedia = sisa.has(kode) ? sisa.get(kode) : p.stok;
+        const qty = Math.min(Number(l.qty), tersedia);
+        sisa.set(kode, tersedia - qty);
+        return qty > 0 ? [{ ...l, qty: String(qty) }] : [];
+      });
+      return next.length ? next : [newLine()];
+    });
   }
 
   function validate() {
@@ -393,7 +440,21 @@ function NotaForm({ patung, tokoAwal }) {
         <Notice tone="warning">
           <span className="inline-flex items-start gap-2">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            Jumlah pesanan melebihi stok tersedia. Sesuaikan jumlah barang sebelum menyimpan nota.
+            <span>
+              Jumlah pesanan melebihi stok tersedia. Sesuaikan jumlah barang sebelum menyimpan nota.
+              {can('kebutuhan.create') && !sudahDiajukan && ' Kekurangannya bisa diajukan ke Produksi sebagai kebutuhan produksi.'}
+              {sudahDiajukan && ` Kekurangan sudah diajukan ke Produksi (${diajukan.nomor.join(', ')}).`}
+            </span>
+          </span>
+          <span className="mt-3 flex flex-wrap gap-2">
+            {can('kebutuhan.create') && !sudahDiajukan && (
+              <Button type="button" size="sm" variant="secondary" loading={mengajukan} onClick={ajukanKekurangan}>
+                Ajukan kekurangan ke Produksi
+              </Button>
+            )}
+            <Button type="button" size="sm" variant="secondary" onClick={sesuaikanKeStok}>
+              Sesuaikan jumlah ke stok
+            </Button>
           </span>
         </Notice>
       )}

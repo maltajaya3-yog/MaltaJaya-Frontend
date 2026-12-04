@@ -17,6 +17,7 @@ const KEBUTUHAN = {
   menunggu: ['warning', 'Menunggu produksi'],
   diproses: ['info', 'Diproses'],
   selesai: ['success', 'Selesai'],
+  dibatalkan: ['neutral', 'Dibatalkan'],
 };
 
 const RISIKO = {

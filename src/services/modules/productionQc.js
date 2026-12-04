@@ -22,6 +22,30 @@ function toBatch(row) {
     lolos: row.passed_qty,
     ditolak: row.rejected_qty,
     status: statuses[row.qc_status],
+    kebutuhanId: row.requirement_id ?? null,
+    kebutuhanNo: row.requirement_code ?? null,
+  };
+}
+
+function toKebutuhan(row) {
+  return {
+    id: row.id,
+    no: row.requirement_code,
+    tanggal: row.request_date,
+    productId: row.product_id,
+    kode: row.product_sku,
+    nama: row.product_name,
+    ukuran: row.product_size ?? '',
+    stok: row.product_stock,
+    qty: row.requested_qty,
+    sumber: row.source,
+    ref: row.reference_note,
+    status: row.status,
+    dibuat: row.produced_qty,
+    lolos: row.passed_qty,
+    batchNo: row.batch_codes ?? [],
+    oleh: row.created_by_name,
+    alasanBatal: row.cancel_reason,
   };
 }
 
@@ -59,13 +83,36 @@ export const produksiApi = {
     }));
   },
 
-  async createBatch({ productId, perajinId, qty }) {
+  async createBatch({ productId, perajinId, qty, kebutuhanId = null }) {
     return toBatch(await http.post(root, {
       product_id: productId,
       employee_id: perajinId,
       production_date: todayISO(),
       produced_qty: qty,
+      requirement_id: kebutuhanId,
     }));
+  },
+
+  /** Kebutuhan produksi. `status`: aktif | menunggu | diproses | selesai | dibatalkan (kosong = semua). */
+  async kebutuhan(status) {
+    return (await listAll('/production-requirements', status ? { status } : {})).map(toKebutuhan);
+  },
+
+  /** items: [{ productId, qty, sumber?, catatan? }] — beberapa barang diajukan dalam satu transaksi. */
+  async createKebutuhan(items) {
+    const rows = await http.post('/production-requirements', {
+      items: items.map((it) => ({
+        product_id: it.productId,
+        requested_qty: it.qty,
+        source: it.sumber ?? 'manual',
+        reference_note: cleanText(it.catatan, 200) || null,
+      })),
+    });
+    return rows.map(toKebutuhan);
+  },
+
+  async cancelKebutuhan(id, alasan) {
+    return toKebutuhan(await http.patch(`/production-requirements/${encodeURIComponent(id)}/cancel`, { reason: cleanText(alasan, 200) }));
   },
 
   finishRepair(batchId, qty, action) {

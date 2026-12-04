@@ -22,7 +22,7 @@ async function loadBeranda(can) {
     patung: can('stok.view') ? api.patung.list() : null,
     mutasi: can('mutasi.view') ? api.mutasi.list({ limit: 6 }).then((r) => r.rows) : null,
     nota: can('nota.view') ? api.nota.list() : null,
-    kebutuhan: can('produksi.view') ? api.produksi.kebutuhan() : null,
+    kebutuhan: can('produksi.view') ? api.produksi.kebutuhan('menunggu') : null,
     batches: can('produksi.view') ? api.produksi.batches() : null,
     antrean: can('qc.view') ? api.qc.antrean() : null,
     overview: can('analisis.view') ? api.analisis.overview(6) : null,
@@ -66,7 +66,7 @@ export default function Beranda() {
                 </>
               )}
               {d.kebutuhan && !d.overview && (
-                <StatCard label="Kebutuhan produksi menunggu" value={angka(d.kebutuhan.filter((k) => k.status === 'menunggu').length)} />
+                <StatCard label="Kebutuhan produksi menunggu" value={angka(d.kebutuhan.length)} />
               )}
               {d.batches && !d.overview && (
                 <StatCard label="Batch perlu perbaikan" value={angka(d.batches.filter((b) => b.perbaikan > 0).length)} />

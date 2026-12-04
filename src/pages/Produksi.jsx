@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Wrench } from 'lucide-react';
+import { Hammer, Plus, Wrench, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useResource } from '../hooks/useResource';
@@ -26,24 +26,24 @@ import { BatchStatus, KebutuhanStatus } from '../components/StatusBadge';
 
 function KebutuhanModal({ patung, onClose, onSaved }) {
   const toast = useToast();
-  const [form, setForm] = useState({ kode: '', qty: '', catatan: '' });
+  const [form, setForm] = useState({ productId: '', qty: '', catatan: '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
   async function onSubmit(e) {
     e.preventDefault();
     const errs = {};
-    if (!form.kode) errs.kode = 'Pilih patung.';
-    if (!isIntInRange(form.qty, 1, 10_000)) errs.qty = 'Isi jumlah minimal 1.';
+    if (!form.productId) errs.productId = 'Pilih patung.';
+    if (!isIntInRange(form.qty, 1, 10_000)) errs.qty = 'Isi jumlah 1–10.000.';
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
-      await toast.promise(api.produksi.createKebutuhan({ ...form, qty: Number(form.qty), catatan: cleanText(form.catatan, 120) }), {
+      const [k] = await toast.promise(api.produksi.createKebutuhan([{ productId: form.productId, qty: Number(form.qty), catatan: form.catatan }]), {
         loading: 'Mengajukan kebutuhan…',
-        success: 'Kebutuhan produksi diajukan.',
+        success: (rows) => `Kebutuhan ${rows[0].no} diajukan ke Produksi.`,
       });
-      onSaved();
+      onSaved(k);
     } catch {
       // ditampilkan oleh toast
     } finally {
@@ -70,11 +70,11 @@ function KebutuhanModal({ patung, onClose, onSaved }) {
       }
     >
       <form id="kebutuhan-form" onSubmit={onSubmit} noValidate className="space-y-4">
-        <Field label="Patung" htmlFor="k-kode" error={errors.kode} required>
-          <Select id="k-kode" value={form.kode} onChange={(e) => setForm({ ...form, kode: e.target.value })} {...invalidProps('k-kode', errors.kode)}>
+        <Field label="Patung" htmlFor="k-produk" error={errors.productId} required>
+          <Select id="k-produk" value={form.productId} onChange={(e) => setForm({ ...form, productId: e.target.value })} {...invalidProps('k-produk', errors.productId)}>
             <option value="">Pilih patung…</option>
             {patung.map((p) => (
-              <option key={p.kode} value={p.kode}>
+              <option key={p.id} value={p.id}>
                 {p.kode} · {p.nama} {p.ukuran} (stok {p.stok})
               </option>
             ))}
@@ -84,16 +84,71 @@ function KebutuhanModal({ patung, onClose, onSaved }) {
           <Input id="k-qty" type="number" inputMode="numeric" min={1} value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} {...invalidProps('k-qty', errors.qty)} />
         </Field>
         <Field label="Catatan" htmlFor="k-catatan">
-          <Input id="k-catatan" value={form.catatan} maxLength={120} onChange={(e) => setForm({ ...form, catatan: e.target.value })} placeholder="Mis. persiapan pesanan Natal" />
+          <Input id="k-catatan" value={form.catatan} maxLength={200} onChange={(e) => setForm({ ...form, catatan: e.target.value })} placeholder="Mis. persiapan pesanan Natal" />
         </Field>
       </form>
     </Modal>
   );
 }
 
-function BatchModal({ patung, perajin, onClose, onSaved }) {
+function BatalKebutuhanModal({ kebutuhan, onClose, onSaved }) {
   const toast = useToast();
-  const [form, setForm] = useState({ productId: '', qty: '', perajinId: '' });
+  const [alasan, setAlasan] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    if (cleanText(alasan, 200).length < 3) {
+      setError('Isi alasan minimal 3 karakter.');
+      return;
+    }
+    setError('');
+    setSaving(true);
+    try {
+      await toast.promise(api.produksi.cancelKebutuhan(kebutuhan.id, alasan), {
+        loading: 'Membatalkan…',
+        success: `Kebutuhan ${kebutuhan.no} dibatalkan.`,
+      });
+      onSaved();
+    } catch {
+      // ditampilkan oleh toast
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="sm"
+      title="Batalkan kebutuhan produksi"
+      description={`${kebutuhan.no} · ${kebutuhan.nama} ${kebutuhan.ukuran} · ${angka(kebutuhan.qty)} pcs`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Kembali
+          </Button>
+          <Button type="submit" form="batal-kebutuhan-form" variant="danger" loading={saving}>
+            Batalkan kebutuhan
+          </Button>
+        </>
+      }
+    >
+      <form id="batal-kebutuhan-form" onSubmit={onSubmit} noValidate>
+        <Field label="Alasan" htmlFor="bk-alasan" error={error} required>
+          <Input id="bk-alasan" value={alasan} maxLength={200} onChange={(e) => setAlasan(e.target.value)} placeholder="Mis. pesanan dibatalkan toko" {...invalidProps('bk-alasan', error)} />
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
+function BatchModal({ patung, perajin, kebutuhan = null, onClose, onSaved }) {
+  const toast = useToast();
+  const sisa = kebutuhan ? Math.max(0, kebutuhan.qty - kebutuhan.dibuat) : 0;
+  const [form, setForm] = useState({ productId: kebutuhan?.productId ?? '', qty: kebutuhan ? String(sisa || 1) : '', perajinId: '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const canSubmit = patung.length > 0 && perajin.length > 0;
@@ -109,7 +164,7 @@ function BatchModal({ patung, perajin, onClose, onSaved }) {
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
-      await toast.promise(api.produksi.createBatch({ ...form, qty: Number(form.qty) }), {
+      await toast.promise(api.produksi.createBatch({ ...form, qty: Number(form.qty), kebutuhanId: kebutuhan?.id ?? null }), {
         loading: 'Mencatat batch produksi…',
         success: (b) => `Batch ${b.no} dicatat dan masuk antrean QC.`,
       });
@@ -127,7 +182,7 @@ function BatchModal({ patung, perajin, onClose, onSaved }) {
       onClose={onClose}
       size="sm"
       title="Catat batch produksi"
-      description="Batch akan diperiksa QC sebelum barang masuk stok."
+      description={kebutuhan ? `Untuk kebutuhan ${kebutuhan.no}. Batch akan diperiksa QC sebelum barang masuk stok.` : 'Batch akan diperiksa QC sebelum barang masuk stok.'}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -141,8 +196,13 @@ function BatchModal({ patung, perajin, onClose, onSaved }) {
     >
       <form id="batch-form" onSubmit={onSubmit} noValidate className="space-y-4">
         {!canSubmit && <p role="status" className="text-sm text-slate-600">{missing}</p>}
+        {kebutuhan && (
+          <p className="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">
+            Kebutuhan {angka(kebutuhan.qty)} pcs · sudah dibuat {angka(kebutuhan.dibuat)} · lolos QC {angka(kebutuhan.lolos)}
+          </p>
+        )}
         <Field label="Patung" htmlFor="b-kode" error={errors.productId} required>
-          <Select id="b-kode" value={form.productId} onChange={(e) => setForm({ ...form, productId: e.target.value })} {...invalidProps('b-kode', errors.productId)}>
+          <Select id="b-kode" value={form.productId} disabled={Boolean(kebutuhan)} onChange={(e) => setForm({ ...form, productId: e.target.value })} {...invalidProps('b-kode', errors.productId)}>
             <option value="">Pilih patung…</option>
             {patung.map((p) => (
               <option key={p.id} value={p.id}>
@@ -224,21 +284,37 @@ function RepairModal({ batch, onClose, onSaved }) {
   );
 }
 
-function KebutuhanTab({ data, canCreate, onCreate }) {
+const KEBUTUHAN_FILTER = [
+  ['aktif', 'Perlu dikerjakan'],
+  ['selesai', 'Selesai'],
+  ['dibatalkan', 'Dibatalkan'],
+  ['', 'Semua'],
+];
+
+function KebutuhanTab({ data, filter, onFilter, canCreate, canWork, onCreate, onWork, onCancel }) {
+  const showActions = canCreate || canWork;
   return (
     <Card
       title="Kebutuhan produksi"
       actions={
-        canCreate && (
-          <Button size="sm" onClick={onCreate}>
-            <Plus className="size-4" aria-hidden="true" /> Ajukan kebutuhan
-          </Button>
-        )
+        <div className="flex gap-2">
+          <Select aria-label="Filter kebutuhan" value={filter} onChange={(e) => onFilter(e.target.value)} className="h-8 w-40 py-1">
+            {KEBUTUHAN_FILTER.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          {canCreate && (
+            <Button size="sm" onClick={onCreate}>
+              <Plus className="size-4" aria-hidden="true" /> Ajukan kebutuhan
+            </Button>
+          )}
+        </div>
       }
     >
-      <p className="mb-3 text-sm text-amber-800">Data simulasi kebutuhan. Untuk mengirim barang ke QC, gunakan tab Batch produksi.</p>
       {data.length === 0 ? (
-        <EmptyState title="Belum ada pengajuan simulasi" />
+        <EmptyState title={filter === 'aktif' ? 'Tidak ada kebutuhan yang perlu dikerjakan' : 'Tidak ada kebutuhan produksi'} />
       ) : (
         <TableWrap>
           <table className="tbl">
@@ -248,24 +324,52 @@ function KebutuhanTab({ data, canCreate, onCreate }) {
                 <th>Tanggal</th>
                 <th>Patung</th>
                 <th className="num">Jumlah</th>
-                <th>Sumber</th>
+                <th className="num">Lolos QC</th>
+                <th className="num">Stok</th>
+                <th>Keterangan</th>
                 <th>Status</th>
+                {showActions && <th className="w-0" />}
               </tr>
             </thead>
             <tbody>
               {data.map((k) => (
                 <tr key={k.id}>
-                  <td className="font-mono text-xs">{k.no}</td>
+                  <td className="font-mono text-xs whitespace-nowrap">{k.no}</td>
                   <td className="whitespace-nowrap">{tanggal(k.tanggal)}</td>
                   <td>
                     <span className="font-mono text-xs text-slate-500">{k.kode}</span> {k.nama} {k.ukuran}
                   </td>
                   <td className="num font-medium">{angka(k.qty)}</td>
-                  <td className="text-slate-600">{k.sumber === 'nota' ? `Kekurangan ${k.ref}` : k.ref || 'Pengajuan manual'}</td>
+                  <td className="num">
+                    {angka(k.lolos)}
+                    {k.dibuat > k.lolos && <span className="block text-xs text-slate-500">dibuat {angka(k.dibuat)}</span>}
+                  </td>
+                  <td className="num text-slate-600">{angka(k.stok)}</td>
+                  <td className="text-slate-600">
+                    {k.sumber === 'nota' ? 'Kekurangan stok nota' : 'Pengajuan manual'}
+                    {k.ref && <span className="block text-xs text-slate-500">{k.ref}</span>}
+                    {k.status === 'dibatalkan' && k.alasanBatal && <span className="block text-xs text-red-700">Batal: {k.alasanBatal}</span>}
+                  </td>
                   <td>
                     <KebutuhanStatus status={k.status} />
-                    {k.batchNo && <span className="ml-1.5 font-mono text-xs text-slate-500">{k.batchNo}</span>}
+                    {k.batchNo.length > 0 && <span className="mt-0.5 block text-xs text-slate-500">{k.batchNo.length} batch</span>}
                   </td>
+                  {showActions && (
+                    <td>
+                      <div className="flex justify-end gap-1.5">
+                        {canWork && ['menunggu', 'diproses'].includes(k.status) && (
+                          <Button size="sm" variant="secondary" onClick={() => onWork(k)}>
+                            <Hammer className="size-3.5" aria-hidden="true" /> Kerjakan
+                          </Button>
+                        )}
+                        {canCreate && k.status === 'menunggu' && (
+                          <Button size="sm" variant="ghost" onClick={() => onCancel(k)} aria-label={`Batalkan ${k.no}`}>
+                            <X className="size-3.5" aria-hidden="true" /> Batalkan
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -320,7 +424,10 @@ function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
             <tbody>
               {rows.map((b) => (
                 <tr key={b.id}>
-                  <td className="font-mono text-xs break-all">{b.no}</td>
+                  <td className="font-mono text-xs break-all">
+                    {b.no}
+                    {b.kebutuhanNo && <span className="block text-slate-500">untuk {b.kebutuhanNo}</span>}
+                  </td>
                   <td className="whitespace-nowrap">{tanggal(b.tanggal)}</td>
                   <td>
                     {b.nama} <span className="text-slate-500">{b.ukuran}</span>
@@ -356,6 +463,7 @@ function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
 export default function Produksi() {
   const { can, user } = useAuth();
   const [tab, setTab] = useState('batch');
+  const [filter, setFilter] = useState('aktif');
   const [modal, setModal] = useState(null);
   const canCreate = can('batch.create');
   const canRequest = can('kebutuhan.create');
@@ -364,8 +472,15 @@ export default function Produksi() {
     [user.role],
   );
   const needs = useResource(
-    () => tab === 'kebutuhan' ? Promise.all([api.produksi.kebutuhan(), canRequest ? api.katalogMock.list() : []]) : Promise.resolve(null),
-    [tab, user.role],
+    () =>
+      tab === 'kebutuhan'
+        ? Promise.all([
+            api.produksi.kebutuhan(filter),
+            canRequest || canCreate ? api.patung.list() : [],
+            canCreate ? api.produksi.perajin() : [],
+          ])
+        : Promise.resolve(null),
+    [tab, filter, user.role],
   );
 
   const close = () => setModal(null);
@@ -394,7 +509,7 @@ export default function Produksi() {
         onChange={setTab}
         tabs={[
           { value: 'batch', label: 'Batch produksi' },
-          { value: 'kebutuhan', label: 'Kebutuhan (simulasi)' },
+          { value: 'kebutuhan', label: 'Kebutuhan produksi' },
         ]}
       />
       {tab === 'batch' ? (
@@ -419,11 +534,35 @@ export default function Produksi() {
         </AsyncContent>
       ) : (
         <AsyncContent resource={needs}>
-          {([kebutuhan, patung]) => (
+          {([kebutuhan, patung, perajin]) => (
             <>
-              <KebutuhanTab data={kebutuhan} canCreate={canRequest} onCreate={() => setModal({ type: 'kebutuhan' })} />
+              <KebutuhanTab
+                data={kebutuhan}
+                filter={filter}
+                onFilter={setFilter}
+                canCreate={canRequest}
+                canWork={canCreate}
+                onCreate={() => setModal({ type: 'kebutuhan' })}
+                onWork={(k) => setModal({ type: 'kerjakan', kebutuhan: k })}
+                onCancel={(k) => setModal({ type: 'batal', kebutuhan: k })}
+              />
               {modal?.type === 'kebutuhan' && (
                 <KebutuhanModal patung={patung} onClose={close} onSaved={() => saved(needs.reload)} />
+              )}
+              {modal?.type === 'batal' && (
+                <BatalKebutuhanModal kebutuhan={modal.kebutuhan} onClose={close} onSaved={() => saved(needs.reload)} />
+              )}
+              {modal?.type === 'kerjakan' && (
+                <BatchModal
+                  patung={patung}
+                  perajin={perajin}
+                  kebutuhan={modal.kebutuhan}
+                  onClose={close}
+                  onSaved={() => {
+                    saved(needs.reload);
+                    production.reload();
+                  }}
+                />
               )}
             </>
           )}

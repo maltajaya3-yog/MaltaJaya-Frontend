@@ -19,9 +19,10 @@ const PANDUAN = {
     {
       judul: 'Jika stok tidak cukup',
       langkah: [
-        'Saat menyimpan, sistem menawarkan: kirim jumlah yang tersedia dulu, sisanya dicatat sebagai kebutuhan produksi.',
-        'Kebutuhan produksi akan muncul di menu Produksi untuk dikerjakan bagian Produksi.',
-        'Anda juga bisa mengajukan kebutuhan produksi manual dari menu Produksi.',
+        'Baris yang melebihi stok ditandai merah dan nota belum bisa disimpan.',
+        'Klik "Ajukan kekurangan ke Produksi" agar jumlah yang kurang dicatat sebagai kebutuhan produksi.',
+        'Klik "Sesuaikan jumlah ke stok" untuk mengirim jumlah yang tersedia dulu, lalu simpan nota.',
+        'Kebutuhan produksi juga bisa diajukan manual dari menu Produksi, tab "Kebutuhan produksi". Kebutuhan yang belum dikerjakan masih bisa dibatalkan.',
       ],
     },
     {
@@ -36,8 +37,8 @@ const PANDUAN = {
     {
       judul: 'Mencatat hasil produksi',
       langkah: [
-        'Buka menu Produksi. Tab "Kebutuhan" berisi patung yang perlu dibuat.',
-        'Klik "Mulai produksi" pada kebutuhan, atau "Catat batch" untuk produksi biasa.',
+        'Buka menu Produksi. Tab "Kebutuhan produksi" berisi patung yang perlu dibuat.',
+        'Klik "Kerjakan" pada kebutuhan, atau "Catat batch" di tab Batch untuk produksi biasa.',
         'Pilih perajin dan jumlah patung yang dibuat. Batch masuk ke antrean QC.',
       ],
     },
@@ -72,6 +73,7 @@ const PANDUAN = {
     {
       judul: 'Payroll 2 mingguan',
       langkah: [
+        'Daftarkan perajin borongan dan karyawan harian (beserta tarif harian) di menu Payroll, tab "Karyawan".',
         'Pilih periode di menu Payroll. Gaji borongan dihitung dari jumlah patung lolos QC × tarif per patung.',
         'Gaji tetap dihitung dari jumlah hari kerja × gaji harian. Isi hari kerja tiap karyawan sebelum membayar.',
         'Klik "Bayar" setelah periode berakhir. Pengeluaran tercatat otomatis di kas.',

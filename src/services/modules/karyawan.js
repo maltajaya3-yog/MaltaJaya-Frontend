@@ -1,0 +1,54 @@
+// Master karyawan — backend /employees (hanya Owner & Manajer).
+// Perajin borongan dipakai di batch produksi; karyawan harian dipakai di absensi dan payroll.
+
+import { cleanText } from '../../lib/validate';
+import { http } from '../http';
+
+export const JENIS_KARYAWAN = Object.freeze({
+  borongan: 'Perajin borongan',
+  harian: 'Karyawan harian',
+  prodo: 'Prodo',
+});
+
+const toKaryawan = (row) => ({
+  id: row.id,
+  kode: row.employee_code,
+  nama: row.full_name,
+  panggilan: row.alias_name ?? '',
+  jenis: row.employment_type,
+  kelompok: row.team_group ?? '',
+  tarifHarian: row.daily_rate,
+  tarifLembur: row.hourly_rate,
+  aktif: row.is_active,
+});
+
+function toBody(input) {
+  const body = {};
+  if (input.kode !== undefined) body.employee_code = input.kode.trim().toUpperCase();
+  if (input.nama !== undefined) body.full_name = cleanText(input.nama, 120);
+  if (input.panggilan !== undefined) body.alias_name = cleanText(input.panggilan, 120) || null;
+  if (input.jenis !== undefined) body.employment_type = input.jenis;
+  if (input.kelompok !== undefined) body.team_group = cleanText(input.kelompok, 50) || null;
+  if (input.tarifHarian !== undefined) body.daily_rate = Number(input.tarifHarian) || 0;
+  if (input.tarifLembur !== undefined) body.hourly_rate = Number(input.tarifLembur) || 0;
+  if (input.aktif !== undefined) body.is_active = input.aktif;
+  return body;
+}
+
+export const karyawanApi = {
+  /** status: active | inactive | all */
+  async list({ jenis = '', status = 'all', cari = '' } = {}) {
+    const params = { status };
+    if (jenis) params.employment_type = jenis;
+    if (cari.trim()) params.search = cari.trim();
+    return (await http.get('/employees', { params })).map(toKaryawan);
+  },
+
+  async create(input) {
+    return toKaryawan(await http.post('/employees', toBody(input)));
+  },
+
+  async update(id, changes) {
+    return toKaryawan(await http.patch(`/employees/${encodeURIComponent(id)}`, toBody(changes)));
+  },
+};
