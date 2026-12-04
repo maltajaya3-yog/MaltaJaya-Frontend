@@ -42,20 +42,6 @@ const QUICK_PROMPTS = [
   },
 ];
 
-function AvailabilityPill({ band, text }) {
-  const tone =
-    band === 'ready_stock'
-      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-      : band === 'limited_stock'
-        ? 'bg-amber-50 text-amber-700 border-amber-200'
-        : 'bg-brand-50 text-brand-700 border-brand-200';
-  return (
-    <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium ${tone}`}>
-      {text}
-    </span>
-  );
-}
-
 export default function CatalogChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([INITIAL_MESSAGE]);
@@ -274,30 +260,6 @@ export default function CatalogChatWidget() {
                   )}
 
                   <p className="whitespace-pre-line">{m.text}</p>
-
-                  {m.matchedProducts?.length > 0 && (
-                    <ul role="list" className="mt-2.5 space-y-1.5 border-t border-slate-100 pt-2">
-                      {m.matchedProducts.map((item) => (
-                        <li
-                          key={item.sku_code}
-                          className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-[11px] font-semibold text-slate-900">
-                              {item.sku_code} · {item.name}
-                            </p>
-                            <p className="text-[11px] text-slate-500">
-                              {item.variant_label} · {item.size_label}
-                            </p>
-                          </div>
-                          <AvailabilityPill
-                            band={item.availability_band}
-                            text={item.availability_text}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
 
                   {m.whatsappUrl && !m.refused && (
                     <div className="mt-2.5 pt-1">
