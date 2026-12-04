@@ -10,7 +10,6 @@
 
 import { can } from '../config/roles';
 import { addDays, monthKey, periodOf, shiftMonth, todayISO, diffDays } from '../lib/date';
-import { cleanText } from '../lib/validate';
 import { ApiError } from './errors';
 import { clearDb, createSeed, loadDb, saveDb } from './mockDb';
 import { readSession } from './session';
@@ -23,10 +22,10 @@ import { piutangApi } from './modules/piutang';
 import { kasApi } from './modules/kas';
 import { payrollPeriodsApi } from './modules/payrollPeriods';
 import { attendanceApi } from './modules/attendance';
+import { karyawanApi } from './modules/karyawan';
 import { mutasiApi, patungApi } from './modules/stok';
 import {
   boronganRows,
-  createKebutuhan,
   currentNo,
   nextId,
   payBorongan,
@@ -124,41 +123,10 @@ export const api = {
   patung: patungApi,
   mutasi: mutasiApi,
 
-  katalogMock: {
-    list() {
-      return call(null, (d) => d.patung);
-    },
-  },
-
   toko: tokoApi,
   nota: notaApi,
 
-  produksi: {
-    ...produksiApi,
-
-    // GET /api/v1/kebutuhan-produksi
-    kebutuhan() {
-      return call('produksi.view', (d) =>
-        d.kebutuhan
-          .map((k) => ({ ...k, nama: d.patung.find((p) => p.kode === k.kode)?.nama, ukuran: d.patung.find((p) => p.kode === k.kode)?.ukuran }))
-          .reverse(),
-      );
-    },
-
-    // POST /api/v1/kebutuhan-produksi
-    createKebutuhan(input) {
-      return call(
-        'kebutuhan.create',
-        (d, { oleh, today }) => {
-          const kode = cleanText(input.kode, 10).toUpperCase();
-          if (!d.patung.some((p) => p.kode === kode)) fail('Kode patung tidak ditemukan.', 'kode');
-          return createKebutuhan(d, { tanggal: today, kode, qty: reqInt(input.qty, 'Jumlah', 1, 10_000), sumber: 'manual', ref: cleanText(input.catatan, 120) || null, oleh });
-        },
-        { write: true },
-      );
-    },
-
-  },
+  produksi: produksiApi,
 
   qc: qcApi,
 
@@ -166,6 +134,7 @@ export const api = {
   kas: kasApi,
   payrollPeriods: payrollPeriodsApi,
   attendance: attendanceApi,
+  karyawan: karyawanApi,
 
   payroll: {
     // GET /api/v1/payroll/periode

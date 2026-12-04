@@ -8,6 +8,7 @@ import { angka, rupiah, tanggal } from '../lib/format';
 import { isIntInRange } from '../lib/validate';
 import { PayrollPeriods } from '../features/payroll/PayrollPeriods';
 import { Attendance } from '../features/payroll/Attendance';
+import { Employees } from '../features/payroll/Employees';
 import {
   AsyncContent,
   Badge,
@@ -419,10 +420,12 @@ export default function Payroll() {
       <Tabs label="Data payroll" value={tab} onChange={setTab} tabs={[
         { value: 'rekap', label: 'Rekap tersimpan' },
         { value: 'absensi', label: 'Absensi' },
+        ...(canPay ? [{ value: 'karyawan', label: 'Karyawan' }] : []),
         { value: 'simulasi', label: 'Simulasi' },
       ]} />
       {tab === 'rekap' && <PayrollPeriods canPay={canPay} />}
       {tab === 'absensi' && <Attendance canEdit={canPay} />}
+      {tab === 'karyawan' && canPay && <Employees />}
       {tab === 'simulasi' && <PayrollSimulation canPay={canPay} />}
     </>
   );
