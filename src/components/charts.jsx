@@ -50,7 +50,7 @@ export function BarChart({ data, series, stacked = false, format, height = 180, 
             </span>
           ))}
         </div>
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <div className="absolute inset-x-0 top-0" style={{ height }} aria-hidden="true">
             {ticks.map((t) => (
               <div key={t} className="absolute inset-x-0 border-t border-slate-100" style={{ bottom: `${(t / max) * 100}%` }} />

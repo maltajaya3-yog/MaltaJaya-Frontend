@@ -29,7 +29,7 @@ function Dasbor({ data }) {
         <StatCard label="Saldo kas" value={rupiah(kpi.saldoKas)} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title="Penjualan per bulan" bodyClassName="p-4">
           <BarChart
             title="Penjualan per bulan, tunai dan tempo"
