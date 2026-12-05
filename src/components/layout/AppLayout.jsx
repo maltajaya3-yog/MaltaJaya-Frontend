@@ -8,17 +8,13 @@ import { todayISO } from '../../lib/date';
 import { tanggalPanjang } from '../../lib/format';
 import { HOME_PATH } from '../RouteGuards';
 import { NAV_GROUPS, findNavItem } from './nav';
+import { BrandWordmark } from '../BrandLogo';
 
 function Brand() {
   return (
-    <Link to={HOME_PATH} className="flex items-center gap-2.5 rounded-lg">
-      <div className="flex size-9 items-center justify-center rounded-xl bg-brand-700 text-sm font-bold text-white" aria-hidden="true">
-        M
-      </div>
-      <div className="leading-tight">
-        <p className="text-[15px] font-bold text-slate-900">Maltajaya</p>
-        <p className="text-xs text-slate-500">Sistem Internal</p>
-      </div>
+    <Link to={HOME_PATH} className="flex flex-col items-start gap-1 rounded-lg" aria-label="Maltajaya, ke beranda">
+      <BrandWordmark className="h-7" />
+      <p className="text-xs text-slate-500">Sistem Internal</p>
     </Link>
   );
 }
