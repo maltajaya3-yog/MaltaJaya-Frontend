@@ -16,7 +16,7 @@ const AI_CHAT_ENDPOINT =
 const INITIAL_MESSAGE = {
   id: 'welcome',
   sender: 'assistant',
-  text: 'Selamat datang di Asisten Katalog & Kemitraan B2B Maltajaya (Bantul). Silakan pilih topik cepat di bawah atau ketik nama patung/salib yang ingin dicek ketersediaan stoknya.',
+  text: 'Selamat datang di Layanan Katalog Kerajinan Maltajaya. Silakan pilih tombol di bawah atau ketik nama patung maupun salib yang ingin Anda tanyakan.',
   routedTo: 'welcome',
   refused: false,
   matchedProducts: [],
@@ -26,19 +26,19 @@ const INITIAL_MESSAGE = {
 const QUICK_PROMPTS = [
   {
     label: 'Cek Stok Maria 60 cm',
-    query: 'Apakah Patung Bunda Maria 60 cm ready stok untuk 5 unit?',
+    query: 'Apakah Patung Bunda Maria 60 cm tersedia untuk 5 buah?',
   },
   {
     label: 'Cek Salib Dinding Kayu',
-    query: 'Apakah Salib Dinding kayu 50 cm ready stok?',
+    query: 'Apakah Salib Dinding kayu 50 cm tersedia?',
   },
   {
-    label: 'Packing Peti Kayu',
-    query: 'Bagaimana standar packing peti kayu untuk pengiriman patung ke luar pulau?',
+    label: 'Pengemasan Peti Kayu',
+    query: 'Bagaimana pengemasan peti kayu untuk pengiriman luar pulau?',
   },
   {
-    label: 'Cara Pesan & Nota A4',
-    query: 'Bagaimana prosedur pemesanan grosir mitra toko dan penerbitan Nota A4?',
+    label: 'Cara Pemesanan',
+    query: 'Bagaimana cara memesan patung atau salib untuk toko maupun gereja?',
   },
 ];
 
@@ -201,10 +201,10 @@ export default function CatalogChatWidget() {
             </span>
             <div>
               <h2 id={titleId} className="text-sm font-semibold leading-tight">
-                Asisten Katalog &amp; Stok AI
+                Layanan Katalog Maltajaya
               </h2>
               <p className="text-[11px] text-brand-100">
-                Cek stok real-time, packing, &amp; pemesanan B2B
+                Cek stok patung &amp; salib, pengemasan, dan pemesanan
               </p>
             </div>
           </div>
@@ -248,7 +248,7 @@ export default function CatalogChatWidget() {
                   {m.refused && (
                     <div className="mb-1.5 inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
                       <ShieldAlert className="size-3.5" aria-hidden="true" />
-                      <span>Guardrail: Di luar konteks usaha</span>
+                      <span>Di luar topik katalog Maltajaya</span>
                     </div>
                   )}
 
@@ -346,7 +346,7 @@ export default function CatalogChatWidget() {
         className="fixed right-4 bottom-4 z-40 inline-flex min-h-12 items-center gap-2.5 rounded-full bg-brand-700 px-4 py-3 text-sm font-semibold text-white shadow-lg ring-4 ring-brand-700/15 transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand-800 sm:right-6 sm:bottom-6"
       >
         <MessageCircle className="size-5 shrink-0" aria-hidden="true" />
-        <span>{isOpen ? 'Tutup Chat AI' : 'Tanya Stok & Katalog AI'}</span>
+        <span>{isOpen ? 'Tutup Chat' : 'Tanya Stok & Katalog'}</span>
       </button>
     </div>
   );
