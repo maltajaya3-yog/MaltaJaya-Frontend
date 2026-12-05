@@ -110,6 +110,14 @@ export default function CatalogChatWidget() {
     const trimmed = rawQuery.trim();
     if (!trimmed || isLoading) return;
 
+    const priorHistory = messages
+      .filter((m) => m.id !== 'welcome' && !m.isError && !m.refused && m.text)
+      .slice(-6)
+      .map((m) => ({
+        role: m.sender === 'user' ? 'user' : 'assistant',
+        content: m.text,
+      }));
+
     const userMsg = {
       id: `user-${Date.now()}`,
       sender: 'user',
@@ -123,7 +131,7 @@ export default function CatalogChatWidget() {
       const resp = await fetch(AI_CHAT_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: trimmed }),
+        body: JSON.stringify({ query: trimmed, history: priorHistory }),
       });
 
       if (!resp.ok) {
