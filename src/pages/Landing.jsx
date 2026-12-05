@@ -21,6 +21,7 @@ import { useAuth } from '../context/AuthContext';
 import { ROLE_LABEL } from '../config/roles';
 import { HOME_PATH } from '../components/RouteGuards';
 import BrandLogo from '../components/BrandLogo';
+import CatalogChatWidget from '../components/CatalogChatWidget';
 
 const MASALAH = [
   { judul: 'Nota tulis tangan', isi: 'Nota dibuat manual sehingga rawan salah hitung, dan stok harus dikurangi terpisah.' },
@@ -405,6 +406,8 @@ export default function Landing() {
           </div>
         </div>
       </footer>
+
+      <CatalogChatWidget />
     </div>
   );
 }

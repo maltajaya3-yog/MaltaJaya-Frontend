@@ -1,6 +1,5 @@
 import { Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
-import CatalogChatWidget from './components/CatalogChatWidget';
 import { RequireAuth, RequirePerm } from './components/RouteGuards';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
@@ -24,35 +23,32 @@ const guarded = (perm, element) => <RequirePerm perm={perm}>{element}</RequirePe
 
 export default function App() {
   return (
-    <>
-      <Routes>
-        <Route index element={<Landing />} />
-        <Route path="/login" element={<Login />} />
-        <Route
-          element={
-            <RequireAuth>
-              <AppLayout />
-            </RequireAuth>
-          }
-        >
-          <Route path="beranda" element={<Beranda />} />
-          <Route path="akun" element={guarded('akun.manage', <Akun />)} />
-          <Route path="stok" element={guarded('stok.view', <Stok />)} />
-          <Route path="nota" element={guarded('nota.view', <NotaList />)} />
-          <Route path="nota/baru" element={guarded('nota.create', <NotaBaru />)} />
-          <Route path="nota/:id" element={guarded('nota.view', <NotaDetail />)} />
-          <Route path="produksi" element={guarded('produksi.view', <Produksi />)} />
-          <Route path="qc" element={guarded('qc.view', <QualityControl />)} />
-          <Route path="piutang" element={guarded('keuangan.view', <Piutang />)} />
-          <Route path="piutang/:tokoId" element={guarded('keuangan.view', <PiutangDetail />)} />
-          <Route path="payroll" element={guarded('keuangan.view', <Payroll />)} />
-          <Route path="kas" element={guarded('keuangan.view', <Kas />)} />
-          <Route path="analisis" element={guarded('analisis.view', <Analisis />)} />
-          <Route path="panduan" element={<Panduan />} />
-          <Route path="*" element={<NotFound />} />
-        </Route>
-      </Routes>
-      <CatalogChatWidget />
-    </>
+    <Routes>
+      <Route index element={<Landing />} />
+      <Route path="/login" element={<Login />} />
+      <Route
+        element={
+          <RequireAuth>
+            <AppLayout />
+          </RequireAuth>
+        }
+      >
+        <Route path="beranda" element={<Beranda />} />
+        <Route path="akun" element={guarded('akun.manage', <Akun />)} />
+        <Route path="stok" element={guarded('stok.view', <Stok />)} />
+        <Route path="nota" element={guarded('nota.view', <NotaList />)} />
+        <Route path="nota/baru" element={guarded('nota.create', <NotaBaru />)} />
+        <Route path="nota/:id" element={guarded('nota.view', <NotaDetail />)} />
+        <Route path="produksi" element={guarded('produksi.view', <Produksi />)} />
+        <Route path="qc" element={guarded('qc.view', <QualityControl />)} />
+        <Route path="piutang" element={guarded('keuangan.view', <Piutang />)} />
+        <Route path="piutang/:tokoId" element={guarded('keuangan.view', <PiutangDetail />)} />
+        <Route path="payroll" element={guarded('keuangan.view', <Payroll />)} />
+        <Route path="kas" element={guarded('keuangan.view', <Kas />)} />
+        <Route path="analisis" element={guarded('analisis.view', <Analisis />)} />
+        <Route path="panduan" element={<Panduan />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
   );
 }
