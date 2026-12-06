@@ -8,6 +8,11 @@ import { AsyncContent, Badge, Button, Card, PageHeader, TableWrap } from '../com
 import { NotaStatus } from '../components/StatusBadge';
 
 const MIN_BARIS = 25;
+const INVOICE_HEADER = {
+  contact: import.meta.env.VITE_INVOICE_CONTACT?.trim() || 'Kontak demo · 0000 0000 0000',
+  bank: import.meta.env.VITE_INVOICE_BANK?.trim() || 'Rekening demo · 0000000000',
+  address: import.meta.env.VITE_INVOICE_ADDRESS?.trim() || 'Alamat contoh · Bantul',
+};
 const tglNota = (iso) => {
   if (!iso) return '–';
   const [y, m, d] = iso.slice(0, 10).split('-');
@@ -49,19 +54,19 @@ function NotaSheet({ nota }) {
 
   return (
     <article className="mx-auto w-full max-w-[210mm] bg-white p-6 text-[12.5px] leading-tight text-slate-900 sm:p-10 print:max-w-none print:p-0">
-      <header className="grid grid-cols-[110px_1fr_150px] border border-slate-900">
+      <header className="grid grid-cols-[64px_minmax(0,1fr)_76px] border border-slate-900 sm:grid-cols-[110px_minmax(0,1fr)_150px] print:grid-cols-[110px_minmax(0,1fr)_150px]">
         <div className="flex items-center justify-center border-r border-slate-900 p-1.5">
-          <LogoMalta className="size-[88px]" />
+          <LogoMalta className="size-12 sm:size-[88px] print:size-[88px]" />
         </div>
-        <div className="py-1.5 text-center" style={{ fontFamily: "Impact, 'Arial Narrow', sans-serif" }}>
-          <p className="text-[30px] leading-none tracking-wide">STUDIO MALTA</p>
-          <p className="mt-1 text-[11px]">0813 3636 3653</p>
-          <p className="text-[11px]">BCA 4450825315 an FRANCISCUS ASISI TRIATMOJO</p>
-          <p className="text-[11px]">JL. GANJURAN DUKUH SUKUN PATALAN JETIS BANTUL YOGYAKARTA</p>
+        <div className="px-1 py-1.5 text-center" style={{ fontFamily: "Impact, 'Arial Narrow', sans-serif" }}>
+          <p className="text-base leading-none tracking-wide sm:text-[30px] print:text-[30px]">STUDIO MALTA</p>
+          <p className="mt-1 text-[11px] break-words">{INVOICE_HEADER.contact}</p>
+          <p className="text-[11px] break-words">{INVOICE_HEADER.bank}</p>
+          <p className="text-[11px] break-words">{INVOICE_HEADER.address}</p>
         </div>
         <div className="flex flex-col items-center justify-center border-l border-slate-900 p-1.5 text-center">
           <p className="text-[10px] text-slate-500">Kode pelanggan</p>
-          <p className="font-mono text-xl font-bold break-all">{nota.toko?.kode || ''}</p>
+          <p className="max-w-full break-words px-1 font-mono text-sm font-bold sm:text-xl print:text-base">{nota.toko?.kode || ''}</p>
         </div>
       </header>
 
@@ -79,7 +84,7 @@ function NotaSheet({ nota }) {
         </div>
       </section>
 
-      <table className="mt-2 w-full border-collapse">
+      <table className="mt-2 w-full border-collapse [&_tr]:break-inside-avoid">
         <thead>
           <tr className="text-center font-normal">
             <th className={`${cell} w-[60px] font-normal`}>Banyak<br />nya</th>
@@ -111,7 +116,7 @@ function NotaSheet({ nota }) {
         </tbody>
       </table>
 
-      <div className="mt-2 flex items-start justify-between gap-4">
+      <div className="mt-2 flex break-inside-avoid items-start justify-between gap-4">
         <div className="text-[11px] text-slate-600">
           {nota.metode === 'tempo' && <p>Pembayaran tempo, jatuh tempo {tanggalPanjang(nota.jatuhTempo)}</p>}
           {nota.catatan && <p>Catatan: {nota.catatan}</p>}
@@ -151,10 +156,9 @@ export default function NotaDetail() {
                   Sisa piutang <strong className="tabular-nums">{rupiah(nota.sisa)}</strong>
                 </span>
               )}
-
             </div>
 
-            <div className="overflow-hidden rounded-lg border border-slate-200 shadow-sm print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
+            <div className="overflow-x-auto rounded-lg border border-slate-200 shadow-sm print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
               <NotaSheet nota={nota} />
             </div>
 
