@@ -55,7 +55,7 @@ export default function Login() {
       {/* Kolom kiri: tombol kembali + form */}
       <div className="flex min-w-0 flex-col px-4 py-6 sm:px-10 lg:px-14">
         <div className="flex h-10 items-center justify-between">
-          <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-brand-800">
+          <Link to="/sistem" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-brand-800">
             <ArrowLeft className="size-4" aria-hidden="true" />
             Halaman depan
           </Link>

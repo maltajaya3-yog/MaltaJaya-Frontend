@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
 import { RequireAuth, RequirePerm } from './components/RouteGuards';
+import Home from './pages/Home';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Beranda from './pages/Beranda';
@@ -24,7 +25,9 @@ const guarded = (perm, element) => <RequirePerm perm={perm}>{element}</RequirePe
 export default function App() {
   return (
     <Routes>
-      <Route index element={<Landing />} />
+      <Route index element={<Home />} />
+      {/* Halaman pengenalan sistem internal (sebelumnya di "/") */}
+      <Route path="/sistem" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route
         element={
