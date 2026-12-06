@@ -1,46 +1,39 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import {
-  AlertCircle,
-  ExternalLink,
-  MessageCircle,
-  RotateCcw,
-  Send,
-  ShieldAlert,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { AlertCircle, ArrowUp, ArrowUpRight, RotateCcw, ShieldAlert, X } from 'lucide-react';
+import { waLink } from '../config/company';
+import { WhatsAppIcon } from '../features/company/primitives';
+import '../styles/company.css';
 
 const AI_CHAT_ENDPOINT =
   import.meta.env.VITE_AI_CHAT_URL || 'http://127.0.0.1:8000/ai/v1/public/chat';
 
+const OPEN_EVENT = 'maltajaya:open-chat';
+
+/** Buka widget dari mana saja di halaman, opsional langsung mengirim pertanyaan. */
+export function openCatalogChat(query) {
+  window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: { query } }));
+}
+
 const INITIAL_MESSAGE = {
   id: 'welcome',
   sender: 'assistant',
-  text: 'Selamat datang di Layanan Katalog Kerajinan Maltajaya. Silakan pilih tombol di bawah atau ketik nama patung maupun salib yang ingin Anda tanyakan.',
-  routedTo: 'welcome',
-  refused: false,
+  text: 'Halo, selamat datang di Maltajaya. Saya bisa membantu mengecek ketersediaan patung dan salib, menjelaskan pilihan ukuran dan warna, serta cara pengemasan dan pemesanan.',
   matchedProducts: [],
   whatsappUrl: null,
 };
 
 const QUICK_PROMPTS = [
-  {
-    label: 'Cek Stok Maria 60 cm',
-    query: 'Apakah Patung Bunda Maria 60 cm tersedia untuk 5 buah?',
-  },
-  {
-    label: 'Cek Salib Dinding Kayu',
-    query: 'Apakah Salib Dinding kayu 50 cm tersedia?',
-  },
-  {
-    label: 'Pengemasan Peti Kayu',
-    query: 'Bagaimana pengemasan peti kayu untuk pengiriman luar pulau?',
-  },
-  {
-    label: 'Cara Pemesanan',
-    query: 'Bagaimana cara memesan patung atau salib untuk toko maupun gereja?',
-  },
+  { label: 'Patung Bunda Maria 60 cm, tersedia?', query: 'Apakah Patung Bunda Maria 60 cm tersedia untuk 5 buah?' },
+  { label: 'Salib dinding kayu 50 cm', query: 'Apakah Salib Dinding kayu 50 cm tersedia?' },
+  { label: 'Pengemasan & peti kayu', query: 'Bagaimana pengemasan patung dan kapan sebaiknya pakai peti kayu?' },
+  { label: 'Cara memesan untuk toko atau gereja', query: 'Bagaimana cara memesan patung atau salib untuk toko maupun gereja?' },
 ];
+
+const CLOSE_MS = 200;
+
+function prefersReducedMotion() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
 
 export default function CatalogChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
@@ -57,74 +50,54 @@ export default function CatalogChatWidget() {
   const dialogRef = useRef(null);
   const launcherRef = useRef(null);
   const inputRef = useRef(null);
-  const scrollEndRef = useRef(null);
-
+  const listRef = useRef(null);
+  const closeTimer = useRef(0);
+  const loadingRef = useRef(false);
+  const messagesRef = useRef(messages);
   useEffect(() => {
-    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    messagesRef.current = messages;
+  }, [messages]);
+
+  // Gulir daftar pesan saja (bukan seluruh halaman) ke pesan terbaru.
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || !isOpen) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [messages, isLoading, isOpen]);
 
-  function openPanel() {
+  const openPanel = useCallback(() => {
     const dlg = dialogRef.current;
-    if (dlg && !dlg.open) {
-      dlg.show();
-    }
+    window.clearTimeout(closeTimer.current);
+    if (dlg && !dlg.open) dlg.show();
     setIsOpen(true);
     requestAnimationFrame(() => {
-      inputRef.current?.focus();
+      dlg?.setAttribute('data-open', '');
+      inputRef.current?.focus({ preventScroll: true });
     });
-  }
+  }, []);
 
-  function closePanel() {
+  const closePanel = useCallback(() => {
     const dlg = dialogRef.current;
-    if (dlg && dlg.open) {
-      dlg.close();
-    }
+    dlg?.removeAttribute('data-open');
     setIsOpen(false);
-    requestAnimationFrame(() => {
-      launcherRef.current?.focus();
-    });
-  }
+    closeTimer.current = window.setTimeout(() => {
+      if (dlg?.open) dlg.close();
+    }, prefersReducedMotion() ? 0 : CLOSE_MS);
+    launcherRef.current?.focus({ preventScroll: true });
+  }, []);
 
-  function togglePanel() {
-    if (isOpen) {
-      closePanel();
-    } else {
-      openPanel();
-    }
-  }
-
-  function handleDialogKeyDown(e) {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      closePanel();
-    }
-  }
-
-  function handleReset() {
-    setMessages([INITIAL_MESSAGE]);
-    setLiveAnnouncement('Percakapan asisten katalog direset.');
-    inputRef.current?.focus();
-  }
-
-  async function sendQuery(rawQuery) {
+  const sendQuery = useCallback(async (rawQuery) => {
     const trimmed = rawQuery.trim();
-    if (!trimmed || isLoading) return;
+    if (!trimmed || loadingRef.current) return;
 
-    const priorHistory = messages
+    const priorHistory = messagesRef.current
       .filter((m) => m.id !== 'welcome' && !m.isError && !m.refused && m.text)
       .slice(-6)
-      .map((m) => ({
-        role: m.sender === 'user' ? 'user' : 'assistant',
-        content: m.text,
-      }));
+      .map((m) => ({ role: m.sender === 'user' ? 'user' : 'assistant', content: m.text }));
 
-    const userMsg = {
-      id: `user-${Date.now()}`,
-      sender: 'user',
-      text: trimmed,
-    };
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => [...prev, { id: `user-${Date.now()}`, sender: 'user', text: trimmed }]);
     setDraft('');
+    loadingRef.current = true;
     setIsLoading(true);
 
     try {
@@ -133,58 +106,97 @@ export default function CatalogChatWidget() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: trimmed, history: priorHistory }),
       });
-
       if (!resp.ok) {
         const errBody = await resp.json().catch(() => null);
-        throw new Error(
-          errBody?.error?.message || 'Layanan Asisten AI sedang tidak merespons. Coba beberapa saat lagi.'
-        );
+        throw new Error(errBody?.error?.message || 'Asisten sedang sibuk. Silakan coba lagi sebentar lagi.');
       }
-
       const data = await resp.json();
       const botMsg = {
         id: `bot-${Date.now()}`,
         sender: 'assistant',
         text: data.answer,
-        routedTo: data.routed_to,
-        detectedIntent: data.detected_intent,
         refused: Boolean(data.refused_out_of_context),
-        matchedProducts: data.matched_products || [],
         whatsappUrl: data.whatsapp_handoff_url || null,
         escalated: Boolean(data.escalation_analysis?.needs_owner_escalation),
       };
       setMessages((prev) => [...prev, botMsg]);
-      setLiveAnnouncement(
-        botMsg.refused
-          ? 'Pertanyaan ditolak karena di luar konteks layanan Maltajaya.'
-          : 'Jawaban asisten katalog diterima.'
-      );
+      setLiveAnnouncement(botMsg.refused ? 'Pertanyaan di luar topik layanan Maltajaya.' : 'Jawaban asisten diterima.');
     } catch (err) {
-      const errText =
-        err instanceof TypeError
-          ? 'Tidak dapat terhubung ke server AI lokal (pastikan layanan AI aktif di port 8000).'
-          : err.message;
+      const offline = err instanceof TypeError;
+      let text = offline
+        ? 'Asisten sedang tidak dapat dihubungi. Anda tetap bisa bertanya langsung ke admin kami lewat WhatsApp.'
+        : err.message;
+      if (offline && import.meta.env.DEV) text += '\n\n(Dev: jalankan layanan MaltaJaya-AI di port 8000.)';
       setMessages((prev) => [
         ...prev,
         {
           id: `err-${Date.now()}`,
           sender: 'assistant',
           isError: true,
-          text: errText,
-          matchedProducts: [],
-          whatsappUrl: null,
+          text,
+          whatsappUrl: waLink(`Halo Admin Maltajaya, saya ingin bertanya: ${trimmed}`),
         },
       ]);
-      setLiveAnnouncement(`Gangguan koneksi asisten: ${errText}`);
+      setLiveAnnouncement('Asisten tidak dapat dihubungi.');
     } finally {
+      loadingRef.current = false;
       setIsLoading(false);
     }
+  }, []);
+
+  // Tombol di halaman dapat membuka widget lewat openCatalogChat().
+  useEffect(() => {
+    function onOpen(e) {
+      openPanel();
+      if (e.detail?.query) sendQuery(e.detail.query);
+    }
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_EVENT, onOpen);
+  }, [openPanel, sendQuery]);
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  // Bayangan tombol mengikuti latar di bawahnya: gelap di section terang, cahaya emas di section gelap.
+  const [onDark, setOnDark] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const btn = launcherRef.current;
+      if (!btn) return;
+      const r = btn.getBoundingClientRect();
+      const y = r.top + r.height / 2;
+      const dark = [...document.querySelectorAll('[data-surface="dark"]')].some((el) => {
+        const b = el.getBoundingClientRect();
+        return b.top <= y && b.bottom >= y;
+      });
+      setOnDark(dark);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
+  }, []);
+
+  function handleReset() {
+    setMessages([INITIAL_MESSAGE]);
+    setLiveAnnouncement('Percakapan dimulai ulang.');
+    inputRef.current?.focus();
   }
 
   function handleSubmit(e) {
     e.preventDefault();
     sendQuery(draft);
   }
+
+  const isFresh = messages.length === 1;
 
   return (
     <div className="print:hidden">
@@ -196,131 +208,137 @@ export default function CatalogChatWidget() {
         id={dialogId}
         ref={dialogRef}
         aria-labelledby={titleId}
-        onKeyDown={handleDialogKeyDown}
-        className="fixed right-4 bottom-20 left-auto z-50 m-0 w-[calc(100vw-2rem)] max-w-[24rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl open:flex sm:right-6 sm:bottom-22"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            closePanel();
+          }
+        }}
+        className="chat-panel fixed inset-x-2 bottom-2 z-50 m-0 h-[min(40rem,calc(100dvh-1rem))] w-auto max-w-none flex-col overflow-hidden shadow-float rounded-card bg-paper p-0 text-ink open:flex sm:inset-x-auto sm:right-6 sm:bottom-24 sm:h-[min(38rem,calc(100dvh-8rem))] sm:w-[24rem]"
       >
-        <div className="flex items-center justify-between gap-2 bg-brand-700 px-4 py-3 text-white">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/15 text-brand-50"
-              aria-hidden="true"
-            >
-              <Sparkles className="size-4" aria-hidden="true" />
-            </span>
-            <div>
-              <h2 id={titleId} className="text-sm font-semibold leading-tight">
-                Layanan Katalog Maltajaya
-              </h2>
-              <p className="text-[11px] text-brand-100">
-                Cek stok patung &amp; salib, pengemasan, dan pemesanan
-              </p>
-            </div>
+        {/* Kepala panel */}
+        <div className="flex items-center gap-3 border-b border-line px-4 py-3.5">
+          <span className="relative flex size-10 shrink-0 items-center justify-center rounded-ctl bg-ink" aria-hidden="true">
+            <img src="/brand/maltajaya-mark.webp" alt="" className="size-5" width="20" height="20" />
+            <span className="absolute right-0 bottom-0 size-2.5 rounded-ctl border-2 border-paper bg-emerald-500" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id={titleId} className="font-serif text-[17px] leading-tight font-medium">
+              Asisten Maltajaya
+            </h2>
+            <p className="truncate text-xs text-stone">Stok, ukuran &amp; cara pesan</p>
           </div>
-
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={handleReset}
-              aria-label="Ulangi percakapan dari awal"
-              className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg text-brand-100 transition hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <RotateCcw className="size-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={closePanel}
-              aria-label="Tutup asisten katalog"
-              className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg text-brand-100 transition hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleReset}
+            aria-label="Mulai ulang percakapan"
+            title="Mulai ulang"
+            className="btn-press inline-flex size-9 items-center justify-center rounded-ctl text-stone hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink"
+          >
+            <RotateCcw className="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={closePanel}
+            aria-label="Tutup asisten"
+            className="btn-press inline-flex size-9 items-center justify-center rounded-ctl text-stone hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink"
+          >
+            <X className="size-[18px]" aria-hidden="true" />
+          </button>
         </div>
 
-        <div className="max-h-[22rem] min-h-[16rem] flex-1 overflow-y-auto bg-slate-50 px-3.5 py-3">
-          <ul role="list" className="space-y-3">
+        {/* Percakapan */}
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5">
+          <ul role="list" className="space-y-5">
             {messages.map((m) => (
-              <li
-                key={m.id}
-                className={`flex flex-col ${m.sender === 'user' ? 'items-end' : 'items-start'}`}
-              >
-                <div
-                  className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
-                    m.sender === 'user'
-                      ? 'rounded-br-sm bg-brand-700 text-white'
-                      : m.isError
-                        ? 'rounded-bl-sm border border-red-200 bg-red-50 text-red-800'
-                        : 'rounded-bl-sm border border-slate-200/90 bg-white text-slate-800 shadow-[0_1px_2px_rgb(15_23_42/0.04)]'
-                  }`}
-                >
-                  {m.refused && (
-                    <div className="mb-1.5 inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
-                      <ShieldAlert className="size-3.5" aria-hidden="true" />
-                      <span>Di luar topik katalog Maltajaya</span>
-                    </div>
-                  )}
-
-                  {m.escalated && (
-                    <div className="mb-1.5 inline-flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-medium text-red-700">
-                      <AlertCircle className="size-3.5" aria-hidden="true" />
-                      <span>Prioritas: Diteruskan ke Owner/Manajer</span>
-                    </div>
-                  )}
-
-                  <p className="whitespace-pre-line">{m.text}</p>
-
-                  {m.whatsappUrl && !m.refused && (
-                    <div className="mt-2.5 pt-1">
+              <li key={m.id} className={`chat-msg-in flex flex-col ${m.sender === 'user' ? 'items-end' : 'items-start'}`}>
+                {m.sender === 'user' ? (
+                  <p className="max-w-[85%] rounded-ctl rounded-br-[6px] bg-ink px-4 py-2.5 text-sm leading-relaxed whitespace-pre-line text-alabaster">
+                    {m.text}
+                  </p>
+                ) : (
+                  <div className="max-w-[92%]">
+                    {m.refused && (
+                      <p className="mb-2 inline-flex items-center gap-1.5 rounded-ctl bg-amber-100/70 px-2.5 py-1 text-[11px] font-medium text-amber-900">
+                        <ShieldAlert className="size-3.5" aria-hidden="true" />
+                        Di luar topik layanan Maltajaya
+                      </p>
+                    )}
+                    {m.escalated && (
+                      <p className="mb-2 inline-flex items-center gap-1.5 rounded-ctl bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-800">
+                        <AlertCircle className="size-3.5" aria-hidden="true" />
+                        Diteruskan langsung ke pemilik usaha
+                      </p>
+                    )}
+                    <p
+                      className={`text-sm leading-relaxed whitespace-pre-line ${
+                        m.isError ? 'rounded-ctl bg-alabaster px-4 py-3 text-ink-soft' : 'text-ink'
+                      }`}
+                    >
+                      {m.text}
+                    </p>
+                    {m.whatsappUrl && !m.refused && (
                       <a
                         href={m.whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                        className="btn-press mt-3 inline-flex min-h-10 items-center gap-2 rounded-ctl bg-whatsapp px-4 text-[13px] font-semibold text-white hover:bg-[#0f5232] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-whatsapp"
                       >
-                        <span>Lanjut Pesan via WhatsApp Admin</span>
-                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                        <WhatsAppIcon className="size-4" />
+                        Lanjutkan dengan admin
+                        <span className="sr-only">(membuka WhatsApp di tab baru)</span>
                       </a>
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
               </li>
             ))}
 
+            {isFresh && (
+              <li className="chat-msg-in">
+                <p className="mb-1 text-sm text-stone">Sering ditanyakan</p>
+                <ul role="list" className="divide-y divide-line border-y border-line">
+                  {QUICK_PROMPTS.map((item) => (
+                    <li key={item.label}>
+                      <button
+                        type="button"
+                        disabled={isLoading}
+                        onClick={() => sendQuery(item.query)}
+                        className="group flex min-h-11 w-full items-center justify-between gap-3 rounded-chip py-2.5 text-left text-sm text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
+                      >
+                        {item.label}
+                        <ArrowUpRight
+                          className="size-4 shrink-0 text-stone transition-transform duration-300 ease-[var(--ease-out-quint)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-bronze"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            )}
+
             {isLoading && (
-              <li className="flex items-start">
-                <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-600">
-                  <progress className="sr-only">Memproses pertanyaan katalog</progress>
-                  <span className="size-2 animate-pulse rounded-full bg-brand-600" aria-hidden="true" />
-                  <span>Memeriksa ketersediaan stok &amp; panduan...</span>
-                </div>
+              <li className="flex items-center gap-2 text-sm text-stone" role="status">
+                <span className="inline-flex gap-1" aria-hidden="true">
+                  <span className="typing-dot size-1.5 rounded-ctl bg-bronze" />
+                  <span className="typing-dot size-1.5 rounded-ctl bg-bronze" />
+                  <span className="typing-dot size-1.5 rounded-ctl bg-bronze" />
+                </span>
+                Memeriksa katalog…
               </li>
             )}
           </ul>
-          <div ref={scrollEndRef} />
         </div>
 
-        <div className="border-t border-slate-200 bg-white px-3 pt-2 pb-2.5">
-          <ul role="list" className="mb-2 flex flex-wrap gap-1.5">
-            {QUICK_PROMPTS.map((item) => (
-              <li key={item.label}>
-                <button
-                  type="button"
-                  disabled={isLoading}
-                  onClick={() => sendQuery(item.query)}
-                  className="min-h-6 rounded-full border border-brand-200 bg-brand-50/70 px-2.5 py-1 text-[11px] font-medium text-brand-800 transition hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-50"
-                >
-                  {item.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-
-          <form onSubmit={handleSubmit} className="flex items-center gap-2">
+        {/* Kolom tanya */}
+        <div className="border-t border-line bg-paper px-3 pt-3 pb-3">
+          <form onSubmit={handleSubmit} className="flex items-center gap-2 rounded-ctl border border-line bg-white py-1 pr-1 pl-4 focus-within:border-ink/40">
             <label htmlFor={inputId} className="sr-only">
-              Pertanyaan stok atau katalog produk Maltajaya
+              Tanyakan patung, salib, ukuran, atau pengiriman
             </label>
             <span id={hintId} className="sr-only">
-              Ketik nama patung, salib, aturan packing, atau keluhan pesanan
+              Harga dan ongkos kirim dikonfirmasi oleh admin lewat WhatsApp
             </span>
             <input
               id={inputId}
@@ -329,32 +347,46 @@ export default function CatalogChatWidget() {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               aria-describedby={hintId}
-              placeholder="Contoh: Patung Bunda Maria 60 cm ready?"
-              disabled={isLoading}
-              className="block min-h-9 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-600 disabled:bg-slate-100"
+              placeholder="Tulis pertanyaan Anda…"
+              enterKeyHint="send"
+              autoComplete="off"
+              className="min-h-10 min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-stone focus:outline-none sm:text-sm"
             />
             <button
               type="submit"
               disabled={isLoading || !draft.trim()}
               aria-label="Kirim pertanyaan"
-              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl bg-brand-700 px-2.5 text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-press inline-flex size-10 shrink-0 items-center justify-center rounded-ctl bg-ink text-alabaster hover:bg-night-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-line disabled:text-stone"
             >
-              <Send className="size-4" aria-hidden="true" />
+              <ArrowUp className="size-[18px]" aria-hidden="true" />
             </button>
           </form>
+          <p className="mt-2 px-2 text-center text-[11px] text-stone" aria-hidden="true">
+            Harga &amp; ongkos kirim dikonfirmasi admin lewat WhatsApp.
+          </p>
         </div>
       </dialog>
 
       <button
         ref={launcherRef}
         type="button"
-        onClick={togglePanel}
+        onClick={isOpen ? closePanel : openPanel}
+        data-on-dark={onDark || undefined}
         aria-expanded={isOpen}
         aria-controls={dialogId}
-        className="fixed right-4 bottom-4 z-40 inline-flex min-h-12 items-center gap-2.5 rounded-full bg-brand-700 px-4 py-3 text-sm font-semibold text-white shadow-lg ring-4 ring-brand-700/15 transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand-800 sm:right-6 sm:bottom-6"
+        aria-label={isOpen ? 'Tutup asisten Maltajaya' : 'Buka asisten Maltajaya: tanya stok dan koleksi'}
+        className={`btn-press fixed right-4 bottom-4 z-40 items-center gap-3 rounded-ctl bg-ink p-2 text-[15px] sm:pr-5 font-semibold text-alabaster launcher-shadow hover:bg-night-2 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink sm:right-6 sm:bottom-6 ${
+          isOpen ? 'hidden sm:inline-flex' : 'inline-flex'
+        }`}
       >
-        <MessageCircle className="size-5 shrink-0" aria-hidden="true" />
-        <span>{isOpen ? 'Tutup Chat' : 'Tanya Stok & Katalog'}</span>
+        <span className="flex size-10 items-center justify-center rounded-ctl bg-white/[0.08] sm:size-9" aria-hidden="true">
+          {isOpen ? (
+            <X className="size-[18px]" />
+          ) : (
+            <img src="/brand/maltajaya-mark.webp" alt="" className="size-[18px]" width="18" height="18" />
+          )}
+        </span>
+        <span className="hidden sm:inline" aria-hidden="true">{isOpen ? 'Tutup' : 'Tanya koleksi'}</span>
       </button>
     </div>
   );
