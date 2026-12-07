@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import KodeBarangCombobox from '../features/nota/KodeBarangCombobox';
 import { useResource } from '../hooks/useResource';
 import { api } from '../services/api';
 import { todayISO } from '../lib/date';
@@ -105,12 +106,12 @@ function NotaForm({ patung, tokoAwal }) {
   const [lines, setLines] = useState(() => [newLine()]);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const [activeCode, setActiveCode] = useState('');
   const lastRequest = useRef(null);
   const [tokoModal, setTokoModal] = useState(false);
   const [mengajukan, setMengajukan] = useState(false);
   const [diajukan, setDiajukan] = useState(null); // { key, nomor: [] } kekurangan yang sudah diajukan
   const kodeRefs = useRef(new Map());
+  const qtyRefs = useRef(new Map());
 
   const byKode = useMemo(() => new Map(patung.map((p) => [p.kode, p])), [patung]);
 
@@ -135,7 +136,6 @@ function NotaForm({ patung, tokoAwal }) {
   const kekuranganKey = kekurangan.map((k) => `${k.kode}:${k.qty}`).join('|');
   const sudahDiajukan = diajukan?.key === kekuranganKey;
   const belumSiap = rows.some((row) => row.patung && (!row.patung.saldoAwalTerverifikasi || row.patung.harga == null));
-  const options = patung.filter((p) => !activeCode || p.kode.includes(activeCode) || p.nama.toUpperCase().includes(activeCode)).slice(0, 30);
   const pilihToko = (id, data = toko) => {
     setTokoId(id);
     setTempoHari(String(data.find((t) => t.id === id)?.tempoHari ?? 60));
@@ -250,13 +250,6 @@ function NotaForm({ patung, tokoAwal }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
-      <datalist id="daftar-kode">
-        {options.map((p) => (
-          <option key={p.kode} value={p.kode}>
-            {p.nama} {p.ukuran} · {p.saldoAwalTerverifikasi ? `stok ${p.stok}` : 'belum ada saldo awal'}
-          </option>
-        ))}
-      </datalist>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Pembeli" className="lg:col-span-2" bodyClassName="grid gap-4 p-4 sm:grid-cols-2">
@@ -351,21 +344,21 @@ function NotaForm({ patung, tokoAwal }) {
                   <label htmlFor={`kode-${r.key}`} className="mb-1 block text-xs text-slate-500 md:sr-only">
                     Kode barang {idx + 1}
                   </label>
-                  <Input
+                  <KodeBarangCombobox
                     id={`kode-${r.key}`}
-                    ref={(el) => (el ? kodeRefs.current.set(r.key, el) : kodeRefs.current.delete(r.key))}
-                    list="daftar-kode"
-                    value={r.kode}
-                    maxLength={50}
-                    autoComplete="off"
-                    placeholder="P-001"
-                    className="font-mono uppercase"
-                    onFocus={() => setActiveCode(r.kodeNorm)}
-                    onChange={(e) => {
-                      updateLine(r.key, { kode: e.target.value });
-                      setActiveCode(e.target.value.trim().toUpperCase());
+                    label={`Kode barang ${idx + 1}`}
+                    inputRef={(el) => {
+                      if (el) kodeRefs.current.set(r.key, el);
+                      else kodeRefs.current.delete(r.key);
                     }}
-                    {...invalidProps(`kode-${r.key}`, kodeErr)}
+                    value={r.kode}
+                    products={patung}
+                    error={kodeErr}
+                    onChange={(value) => updateLine(r.key, { kode: value })}
+                    onSelect={(product) => {
+                      updateLine(r.key, { kode: product.kode });
+                      qtyRefs.current.get(r.key)?.focus();
+                    }}
                   />
                   {kodeErr && (
                     <p id={`kode-${r.key}-error`} className="mt-1 text-xs text-red-600">
@@ -394,6 +387,10 @@ function NotaForm({ patung, tokoAwal }) {
                   </label>
                   <Input
                     id={`qty-${r.key}`}
+                    ref={(el) => {
+                      if (el) qtyRefs.current.set(r.key, el);
+                      else qtyRefs.current.delete(r.key);
+                    }}
                     type="number"
                     inputMode="numeric"
                     min={1}
@@ -496,7 +493,7 @@ export default function NotaBaru() {
     <>
       <PageHeader
         title="Buat nota penjualan"
-        description="Ketik kode barang, detail terisi otomatis. Stok langsung terpotong saat nota disimpan."
+        description="Cari barang berdasarkan kode atau nama. Stok langsung terpotong saat nota disimpan."
         back={{ to: '/nota', label: 'Daftar nota' }}
       />
       <AsyncContent resource={resource}>{([patung, toko]) => <NotaForm patung={patung} tokoAwal={toko} />}</AsyncContent>
