@@ -17,13 +17,27 @@ export function labelKategori(kategori, jenis) {
   return categoryLabels[kategori] ?? kategori;
 }
 
+/** Tautan ke modul asal transaksi otomatis (untuk koreksi di sana). */
+function sumberOf(entry) {
+  if (!entry.is_automatic) return null;
+  if (entry.source_invoice_id) {
+    return { to: `/nota/${entry.source_invoice_id}`, label: 'Lihat nota', hint: entry.reference_type === 'receivable' ? 'Dicatat dari pembayaran piutang' : 'Dicatat dari nota penjualan tunai' };
+  }
+  if (entry.reference_type === 'payroll' || entry.category === 'gaji_payroll') return { to: '/payroll', label: 'Lihat payroll', hint: 'Dicatat dari pembayaran payroll' };
+  return { to: null, label: 'Otomatis', hint: 'Dicatat otomatis oleh sistem' };
+}
+
 export const kasApi = {
   months() {
     return http.get('/cash-transactions/months');
   },
 
-  async list(bulan) {
-    const data = await http.get('/cash-transactions', { params: { month: bulan } });
+  /** Laporan kas untuk rentang tanggal; `dari`/`sampai` kosong = tanpa batas. */
+  async list({ dari = '', sampai = '' } = {}) {
+    const params = {};
+    if (dari) params.from = dari;
+    if (sampai) params.to = sampai;
+    const data = await http.get('/cash-transactions', { params });
     return {
       saldoAwal: data.opening_balance,
       masuk: data.total_in,
@@ -35,10 +49,12 @@ export const kasApi = {
           id: entry.id,
           tanggal: entry.transaction_date,
           jenis,
+          kodeKategori: entry.category,
           kategori: labelKategori(entry.category, jenis),
           uraian: entry.description,
           jumlah: entry.amount,
           otomatis: entry.is_automatic,
+          sumber: sumberOf(entry),
           saldo: entry.running_balance,
         };
       }),
@@ -48,6 +64,16 @@ export const kasApi = {
   create({ requestId, tanggal, jenis, kategori, uraian, jumlah }) {
     return http.post('/cash-transactions', {
       request_id: requestId,
+      transaction_date: tanggal,
+      direction: jenis === 'masuk' ? 'in' : 'out',
+      category: kategori,
+      description: cleanText(uraian, 120),
+      amount: jumlah,
+    });
+  },
+
+  update(id, { tanggal, jenis, kategori, uraian, jumlah }) {
+    return http.put(`/cash-transactions/${encodeURIComponent(id)}`, {
       transaction_date: tanggal,
       direction: jenis === 'masuk' ? 'in' : 'out',
       category: kategori,

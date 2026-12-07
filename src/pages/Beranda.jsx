@@ -1,12 +1,16 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight, ClipboardCheck, Hammer, ReceiptText, Store, ChartColumn } from 'lucide-react';
+import { ChartColumn, ChevronRight, ClipboardCheck, Hammer, Package, ReceiptText, Store } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useResource } from '../hooks/useResource';
 import { api } from '../services/api';
 import { ROLE_LABEL } from '../config/roles';
-import { angka, rupiah, tanggal, tanggalPanjang } from '../lib/format';
+import { angka, rupiah, tanggalPanjang } from '../lib/format';
 import { todayISO } from '../lib/date';
-import { AsyncContent, Badge, Card, PageHeader, StatCard, TableWrap } from '../components/ui';
+import { AsyncContent, ButtonLink, PageHeader, StatCard } from '../components/ui';
+import { GrafikPenjualan, KpiOwner, OperasionalStrip, UmurPiutang } from '../features/dasbor/RingkasanOwner';
+import { PrioritasPenagihan } from '../features/dasbor/PrioritasPenagihan';
+import { NotaTerbaru } from '../features/dasbor/NotaTerbaru';
+import { MutasiTerakhir } from '../features/dasbor/MutasiTerakhir';
 
 const QUICK_ACTIONS = [
   { perm: 'nota.create', to: '/nota/baru', icon: ReceiptText, title: 'Buat nota penjualan', desc: 'Input kode patung, stok terpotong otomatis' },
@@ -16,16 +20,66 @@ const QUICK_ACTIONS = [
   { perm: 'analisis.view', to: '/analisis', icon: ChartColumn, title: 'Dasbor & risiko piutang', desc: 'Indikator, skor risiko, ringkasan' },
 ];
 
-async function loadBeranda(can) {
+function QuickActions({ actions }) {
+  if (actions.length === 0) return null;
+  return (
+    <section>
+      <h2 className="mb-2 text-sm font-semibold text-slate-800">Pekerjaan utama</h2>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {actions.map(({ to, icon: Icon, title, desc }) => (
+          <Link key={to + title} to={to} className="card group flex items-center gap-3 px-4 py-3 transition-colors hover:border-brand-300">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-brand-50 text-brand-700">
+              <Icon className="size-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-slate-900">{title}</p>
+              <p className="truncate text-xs text-slate-500">{desc}</p>
+            </div>
+            <ChevronRight className="size-4 text-slate-300 group-hover:text-brand-600" aria-hidden="true" />
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ---------- Owner & Manajer: ringkasan bisnis dari /analytics ---------- */
+
+function BerandaOwner({ can }) {
+  const resource = useResource(() => api.analisis.overview(6), []);
+  return (
+    <div className="space-y-6">
+      <AsyncContent resource={resource}>
+        {(d) => (
+          <>
+            <KpiOwner kpi={d.kpi} />
+            <OperasionalStrip data={d.operasional} />
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <GrafikPenjualan data={d.penjualan} className="lg:col-span-2" />
+              <UmurPiutang aging={d.aging} />
+            </div>
+          </>
+        )}
+      </AsyncContent>
+      <PrioritasPenagihan />
+      <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
+        {can('nota.view') && <NotaTerbaru />}
+        {can('mutasi.view') && <MutasiTerakhir />}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Role operasional: Inventory, Produksi, QC ---------- */
+
+async function loadOperasional(can) {
   const today = todayISO();
   const tasks = {
     patung: can('stok.view') ? api.patung.list() : null,
-    mutasi: can('mutasi.view') ? api.mutasi.list({ limit: 6 }).then((r) => r.rows) : null,
     nota: can('nota.view') ? api.nota.list() : null,
     kebutuhan: can('produksi.view') ? api.produksi.kebutuhan('menunggu') : null,
     batches: can('produksi.view') ? api.produksi.batches() : null,
     antrean: can('qc.view') ? api.qc.antrean() : null,
-    overview: can('analisis.view') ? api.analisis.overview(6) : null,
   };
   const entries = await Promise.all(Object.entries(tasks).map(async ([k, p]) => [k, p ? await p : null]));
   const r = Object.fromEntries(entries);
@@ -33,108 +87,95 @@ async function loadBeranda(can) {
   return { ...r, notaHariIni };
 }
 
-export default function Beranda() {
-  const { user, can } = useAuth();
-  const resource = useResource(() => loadBeranda(can), [user.role]);
-  const actions = QUICK_ACTIONS.filter((a) => can(a.perm));
-
+function BerandaOperasional({ can, role, actions }) {
+  const resource = useResource(() => loadOperasional(can), [role]);
   return (
-    <>
-      <PageHeader title={`Selamat datang, ${user.nama}`} description={`${ROLE_LABEL[user.role]} · ${tanggalPanjang(todayISO())}`} />
-
+    <div className="space-y-6">
       <AsyncContent resource={resource}>
         {(d) => (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {d.overview && (
-                <>
-                  <StatCard label="Penjualan bulan ini" value={rupiah(d.overview.kpi.penjualanBulanIni)} />
-                  <StatCard label="Total piutang toko" value={rupiah(d.overview.kpi.totalPiutang)} />
-                  <StatCard
-                    label="Piutang lewat jatuh tempo"
-                    value={rupiah(d.overview.kpi.piutangLewat)}
-                    note={`${d.overview.kpi.tokoLewat} toko`}
-                    tone={d.overview.kpi.piutangLewat > 0 ? 'danger' : 'default'}
-                  />
-                  <StatCard label="Saldo kas saat ini" value={rupiah(d.overview.kpi.saldoKas)} />
-                </>
-              )}
-              {d.patung && !d.overview && (
-                <>
-                  <StatCard label="Total stok barang jadi" value={`${angka(d.patung.reduce((s, p) => s + p.stok, 0))} pcs`} note={`${d.patung.length} jenis patung`} />
-                  {d.nota && <StatCard label="Nota hari ini" value={angka(d.notaHariIni.length)} note={rupiah(d.notaHariIni.reduce((s, n) => s + n.total, 0))} />}
-                </>
-              )}
-              {d.kebutuhan && !d.overview && (
-                <StatCard label="Kebutuhan produksi menunggu" value={angka(d.kebutuhan.length)} />
-              )}
-              {d.batches && !d.overview && (
-                <StatCard label="Batch perlu perbaikan" value={angka(d.batches.filter((b) => b.perbaikan > 0).length)} />
-              )}
-              {d.antrean && !d.overview && (
-                <StatCard
-                  label="Patung menunggu QC"
-                  value={`${angka(d.antrean.reduce((s, b) => s + b.menungguQc, 0))} pcs`}
-                  note={`${d.antrean.length} batch`}
-                />
-              )}
-            </div>
-
-            {actions.length > 0 && (
-              <div>
-                <h2 className="mb-2 text-sm font-semibold text-slate-800">Pekerjaan utama</h2>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {actions.map(({ to, icon: Icon, title, desc }) => (
-                    <Link key={to + title} to={to} className="card group flex items-center gap-3 px-4 py-3 transition-colors hover:border-brand-300">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-brand-50 text-brand-700">
-                        <Icon className="size-4" aria-hidden="true" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-slate-900">{title}</p>
-                        <p className="truncate text-xs text-slate-500">{desc}</p>
-                      </div>
-                      <ChevronRight className="size-4 text-slate-300 group-hover:text-brand-600" aria-hidden="true" />
-                    </Link>
-                  ))}
-                </div>
-              </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {d.patung && (
+              <StatCard
+                label="Total stok barang jadi"
+                icon={Package}
+                value={`${angka(d.patung.reduce((s, p) => s + p.stok, 0))} pcs`}
+                note={`${d.patung.length} jenis · ${d.patung.filter((p) => p.stok === 0).length} habis`}
+                to="/stok"
+              />
             )}
-
-            {d.mutasi && (
-              <Card title="Mutasi stok terakhir" actions={<Link to="/stok?tab=mutasi" className="text-xs font-medium text-brand-700 hover:underline">Lihat semua</Link>}>
-                <TableWrap>
-                  <table className="tbl">
-                    <thead>
-                      <tr>
-                        <th>Tanggal</th>
-                        <th>Patung</th>
-                        <th>Jenis</th>
-                        <th className="num">Jumlah</th>
-                        <th>Keterangan</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {d.mutasi.slice(0, 6).map((m) => (
-                        <tr key={m.id}>
-                          <td className="whitespace-nowrap">{tanggal(m.tanggal)}</td>
-                          <td>
-                            <span className="font-mono text-xs text-slate-500">{m.kode}</span> {m.nama}
-                          </td>
-                          <td>
-                            <Badge tone={m.qty > 0 ? 'success' : 'neutral'}>{m.jenis}</Badge>
-                          </td>
-                          <td className={`num font-medium ${m.qty > 0 ? 'text-emerald-700' : 'text-slate-800'}`}>{m.qty > 0 ? `+${m.qty}` : m.qty}</td>
-                          <td className="text-slate-500">{m.keterangan}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </TableWrap>
-              </Card>
+            {d.nota && (
+              <StatCard
+                label="Nota hari ini"
+                icon={ReceiptText}
+                value={angka(d.notaHariIni.length)}
+                note={rupiah(d.notaHariIni.reduce((s, n) => s + n.total, 0))}
+                to="/nota"
+              />
+            )}
+            {d.kebutuhan && (
+              <StatCard
+                label="Kebutuhan produksi menunggu"
+                icon={Hammer}
+                value={angka(d.kebutuhan.length)}
+                tone={d.kebutuhan.length ? 'warning' : 'default'}
+                to="/produksi"
+              />
+            )}
+            {d.batches && (
+              <StatCard
+                label="Batch perlu perbaikan"
+                icon={Hammer}
+                value={angka(d.batches.filter((b) => b.perbaikan > 0).length)}
+                tone={d.batches.some((b) => b.perbaikan > 0) ? 'danger' : 'default'}
+                to="/produksi"
+              />
+            )}
+            {d.antrean && (
+              <StatCard
+                label="Patung menunggu QC"
+                icon={ClipboardCheck}
+                value={`${angka(d.antrean.reduce((s, b) => s + b.menungguQc, 0))} pcs`}
+                note={`${d.antrean.length} batch`}
+                tone={d.antrean.length ? 'warning' : 'default'}
+                to="/qc"
+              />
             )}
           </div>
         )}
       </AsyncContent>
+      <QuickActions actions={actions} />
+      {can('nota.view') && <NotaTerbaru />}
+      {can('mutasi.view') && <MutasiTerakhir />}
+    </div>
+  );
+}
+
+export default function Beranda() {
+  const { user, can } = useAuth();
+  const actions = QUICK_ACTIONS.filter((a) => can(a.perm));
+  const isOwner = can('analisis.view');
+
+  return (
+    <>
+      <PageHeader
+        title={`Selamat datang, ${user.nama}`}
+        description={`${ROLE_LABEL[user.role]} · ${tanggalPanjang(todayISO())}`}
+        actions={
+          isOwner && (
+            <>
+              {can('nota.create') && (
+                <ButtonLink to="/nota/baru" variant="secondary" size="sm">
+                  <ReceiptText className="size-4" aria-hidden="true" /> Buat nota
+                </ButtonLink>
+              )}
+              <ButtonLink to="/analisis" size="sm">
+                <ChartColumn className="size-4" aria-hidden="true" /> Dasbor lengkap
+              </ButtonLink>
+            </>
+          )
+        }
+      />
+      {isOwner ? <BerandaOwner can={can} /> : <BerandaOperasional can={can} role={user.role} actions={actions} />}
     </>
   );
 }

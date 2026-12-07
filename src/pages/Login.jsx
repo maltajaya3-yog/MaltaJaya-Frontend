@@ -22,8 +22,9 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const target = safeRedirectPath(location.state?.from);
-  if (user) return <Navigate to={target} replace />;
+  // Halaman asal hanya dipakai bila peran yang login berhak membukanya.
+  const targetFor = (role) => safeRedirectPath(location.state?.from, role);
+  if (user) return <Navigate to={targetFor(user.role)} replace />;
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -41,7 +42,7 @@ export default function Login() {
     try {
       const u = await login(email, form.password);
       notify.success(`Berhasil masuk sebagai ${ROLE_LABEL[u.role] ?? u.role}.`);
-      navigate(target, { replace: true });
+      navigate(targetFor(u.role), { replace: true });
     } catch (err) {
       notify.error(err.message || 'Gagal masuk. Coba lagi.');
       setForm((f) => ({ ...f, password: '' }));

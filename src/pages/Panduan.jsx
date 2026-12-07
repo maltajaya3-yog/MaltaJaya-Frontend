@@ -82,7 +82,7 @@ const PANDUAN = {
     {
       judul: 'Kas bulanan dan analisis',
       langkah: [
-        'Menu Kas Bulanan menampilkan saldo awal, pemasukan, pengeluaran, dan saldo akhir per bulan.',
+        'Menu Kas menampilkan saldo awal, pemasukan, pengeluaran, dan saldo akhir per bulan.',
         'Pengeluaran di luar sistem (paket COD, operasional luar kantor, bahan baku) dicatat dengan "Tambah transaksi".',
         'Menu Dasbor & Risiko AI menampilkan grafik dan skor risiko keterlambatan piutang per toko. Skor ini bersifat pendukung keputusan, bukan pengganti catatan.',
       ],

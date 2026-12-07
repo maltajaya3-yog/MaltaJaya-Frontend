@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useResource } from '../../hooks/useResource';
 import { isValidISODate } from '../../lib/date';
 import { angka, tanggal } from '../../lib/format';
-import { AsyncContent, Button, Card, EmptyState, Field, Input, Modal, Notice, Select, TableWrap } from '../../components/ui';
+import { AsyncContent, Badge, Button, Card, EmptyState, Field, Input, LocalPaged, Modal, Notice, Select, TableWrap } from '../../components/ui';
 import { api } from '../../services/api';
 
 function AttendanceForm({ date, employees, entry, onClose, onChanged }) {
@@ -54,7 +55,7 @@ function AttendanceForm({ date, employees, entry, onClose, onChanged }) {
     <Modal
       open
       onClose={close}
-      title={entry ? 'Koreksi absensi' : 'Tambah absensi'}
+      title={entry ? 'Ubah absensi' : 'Tambah absensi'}
       description={entry ? `${entry.full_name} · ${tanggal(date)}` : tanggal(date)}
       footer={
         <>
@@ -98,9 +99,43 @@ function AttendanceForm({ date, employees, entry, onClose, onChanged }) {
   );
 }
 
+function DeleteAttendance({ entry, date, onClose, onDeleted }) {
+  const toast = useToast();
+  const [saving, setSaving] = useState(false);
+  async function confirm() {
+    setSaving(true);
+    try {
+      await toast.promise(api.attendance.remove(entry.id), { loading: 'Menghapus absensi…', success: 'Absensi dihapus.' });
+      onDeleted();
+    } catch {
+      setSaving(false);
+    }
+  }
+  return (
+    <Modal
+      open
+      size="sm"
+      onClose={() => !saving && onClose()}
+      title="Hapus absensi?"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>Batal</Button>
+          <Button variant="danger" onClick={confirm} loading={saving}>Hapus</Button>
+        </>
+      }
+    >
+      <p className="text-sm text-slate-700">
+        <strong>{entry.full_name}</strong> · {tanggal(date)} · {angka(entry.work_day_credit)} hari
+      </p>
+      <p className="mt-2 text-xs text-slate-500">Kalau periode ini sudah punya draf payroll, klik “Hitung ulang draf” setelah menghapus.</p>
+    </Modal>
+  );
+}
+
 function AttendanceDay({ date, canEdit }) {
   const resource = useResource(() => Promise.all([api.attendance.day(date), api.attendance.employees()]), [date]);
   const [form, setForm] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const visible = resource.loading || resource.error ? { ...resource, data: null } : resource;
 
   return (
@@ -115,45 +150,85 @@ function AttendanceDay({ date, canEdit }) {
             {day.is_locked && <Notice tone="info">Periode payroll untuk tanggal ini sudah dibayar. Absensi terkunci.</Notice>}
             <Card
               title="Absensi karyawan harian"
-              actions={editable && available.length > 0 ? <Button onClick={() => setForm({ entry: null })}>Tambah absensi</Button> : null}
+              actions={
+                editable ? (
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-slate-500">
+                      {day.entries.length} dari {roster.length} karyawan harian tercatat
+                    </span>
+                    <Button
+                      size="sm"
+                      onClick={() => setForm({ entry: null })}
+                      disabled={available.length === 0}
+                      title={available.length === 0 ? 'Semua karyawan harian aktif sudah diabsen pada tanggal ini' : undefined}
+                    >
+                      <Plus className="size-4" aria-hidden="true" /> Tambah absensi
+                    </Button>
+                  </div>
+                ) : null
+              }
             >
               {!day.entries.length ? (
                 <EmptyState title={roster.length ? 'Belum ada absensi pada tanggal ini' : 'Belum ada karyawan harian aktif di master'} />
               ) : (
-                <TableWrap>
-                  <table className="tbl">
-                    <thead>
-                      <tr>
-                        <th>Karyawan</th>
-                        <th className="num">Kredit hari</th>
-                        <th className="num">Jam lembur</th>
-                        <th className="num">Menit telat</th>
-                        <th>Premi</th>
-                        {editable && <th aria-label="Aksi" className="w-0" />}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {day.entries.map((entry) => (
-                        <tr key={entry.id}>
-                          <td>
-                            <span className="font-medium">{entry.full_name}</span>
-                            <span className="ml-1 text-xs text-slate-500">{entry.employee_code}</span>
-                            {entry.notes && <div className="text-xs text-slate-500">{entry.notes}</div>}
-                          </td>
-                          <td className="num">{angka(entry.work_day_credit)}</td>
-                          <td className="num">{angka(entry.overtime_hours)}</td>
-                          <td className="num">{angka(entry.late_minutes)}</td>
-                          <td>{entry.craft_bonus_eligible ? 'Ya' : '—'}</td>
-                          {editable && (
-                            <td><Button variant="secondary" size="sm" onClick={() => setForm({ entry })}>Koreksi</Button></td>
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </TableWrap>
+                <LocalPaged rows={day.entries}>
+                  {(pageRows) => (
+                    <TableWrap>
+                      <table className="tbl">
+                        <thead>
+                          <tr>
+                            <th>Karyawan</th>
+                            <th className="num">Kredit hari</th>
+                            <th className="num">Jam lembur</th>
+                            <th className="num">Menit telat</th>
+                            <th>Premi</th>
+                            {editable && <th aria-label="Aksi" className="w-0" />}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pageRows.map((entry) => (
+                            <tr key={entry.id}>
+                              <td>
+                                <span className="font-medium">{entry.full_name}</span>
+                                <span className="ml-1 text-xs text-slate-500">{entry.employee_code}</span>
+                                {entry.notes && <div className="text-xs text-slate-500">{entry.notes}</div>}
+                              </td>
+                              <td className="num">{angka(entry.work_day_credit)}</td>
+                              <td className="num">{angka(entry.overtime_hours)}</td>
+                              <td className="num">{angka(entry.late_minutes)}</td>
+                              <td>{entry.craft_bonus_eligible ? <Badge tone="success">Ya</Badge> : <span className="text-slate-300">–</span>}</td>
+                              {editable && (
+                                <td>
+                              <div className="flex justify-end gap-1">
+                                <Button variant="ghost" size="sm" onClick={() => setForm({ entry })} aria-label={`Ubah absensi ${entry.full_name}`} title="Ubah">
+                                  <Pencil className="size-3.5" aria-hidden="true" />
+                                </Button>
+                                <Button variant="ghost" size="sm" onClick={() => setDeleting(entry)} aria-label={`Hapus absensi ${entry.full_name}`} title="Hapus" className="text-red-600 hover:bg-red-50">
+                                  <Trash2 className="size-3.5" aria-hidden="true" />
+                                </Button>
+                              </div>
+                            </td>
+                              )}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </TableWrap>
+                  )}
+                </LocalPaged>
               )}
             </Card>
+            {editable && deleting && (
+              <DeleteAttendance
+                entry={deleting}
+                date={date}
+                onClose={() => setDeleting(null)}
+                onDeleted={() => {
+                  setDeleting(null);
+                  resource.reload();
+                }}
+              />
+            )}
             {editable && form && (
               <AttendanceForm
                 date={date}

@@ -4,7 +4,7 @@ import { useToast } from '../../context/ToastContext';
 import { useResource } from '../../hooks/useResource';
 import { rupiah } from '../../lib/format';
 import { cleanText, isIntInRange } from '../../lib/validate';
-import { AsyncContent, Badge, Button, Card, EmptyState, Field, Input, invalidProps, Modal, Select, TableWrap } from '../../components/ui';
+import { AsyncContent, Badge, Button, Card, EmptyState, Field, Input, invalidProps, LocalPaged, Modal, Select, TableWrap } from '../../components/ui';
 import { api } from '../../services/api';
 import { JENIS_KARYAWAN } from '../../services/modules/karyawan';
 
@@ -184,48 +184,52 @@ export function Employees() {
           rows.length === 0 ? (
             <EmptyState title="Belum ada karyawan" description="Tambahkan perajin borongan dan karyawan harian agar bisa dipakai di Produksi, Absensi, dan Payroll." />
           ) : (
-            <TableWrap>
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>Kode</th>
-                    <th>Nama</th>
-                    <th>Jenis</th>
-                    <th>Kelompok</th>
-                    <th className="num">Tarif harian</th>
-                    <th>Status</th>
-                    <th className="w-0" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((k) => (
-                    <tr key={k.id} className={k.aktif ? '' : 'text-slate-400'}>
-                      <td className="font-mono text-xs whitespace-nowrap">{k.kode}</td>
-                      <td>
-                        {k.nama}
-                        {k.panggilan && <span className="block text-xs text-slate-500">{k.panggilan}</span>}
-                      </td>
-                      <td className="whitespace-nowrap">{JENIS_KARYAWAN[k.jenis] ?? k.jenis}</td>
-                      <td className="text-slate-600">{k.kelompok || '–'}</td>
-                      <td className="num">{k.jenis === 'borongan' ? '–' : rupiah(k.tarifHarian)}</td>
-                      <td>
-                        <Badge tone={k.aktif ? 'success' : 'neutral'}>{k.aktif ? 'Aktif' : 'Nonaktif'}</Badge>
-                      </td>
-                      <td>
-                        <div className="flex justify-end gap-1.5">
-                          <Button size="sm" variant="ghost" onClick={() => setModal({ karyawan: k })} aria-label={`Ubah ${k.nama}`}>
-                            <Pencil className="size-3.5" aria-hidden="true" /> Ubah
-                          </Button>
-                          <Button size="sm" variant="secondary" loading={toggling === k.id} onClick={() => toggleAktif(k)}>
-                            {k.aktif ? 'Nonaktifkan' : 'Aktifkan'}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableWrap>
+            <LocalPaged rows={rows} resetKey={`${query}|${jenis}|${status}`}>
+              {(pageRows) => (
+                <TableWrap>
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th>Kode</th>
+                        <th>Nama</th>
+                        <th>Jenis</th>
+                        <th>Kelompok</th>
+                        <th className="num">Tarif harian</th>
+                        <th>Status</th>
+                        <th className="w-0" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pageRows.map((k) => (
+                        <tr key={k.id} className={k.aktif ? '' : 'text-slate-400'}>
+                          <td className="font-mono text-xs whitespace-nowrap">{k.kode}</td>
+                          <td>
+                            {k.nama}
+                            {k.panggilan && <span className="block text-xs text-slate-500">{k.panggilan}</span>}
+                          </td>
+                          <td className="whitespace-nowrap">{JENIS_KARYAWAN[k.jenis] ?? k.jenis}</td>
+                          <td className="text-slate-600">{k.kelompok || '–'}</td>
+                          <td className="num">{k.jenis === 'borongan' ? '–' : rupiah(k.tarifHarian)}</td>
+                          <td>
+                            <Badge tone={k.aktif ? 'success' : 'neutral'}>{k.aktif ? 'Aktif' : 'Nonaktif'}</Badge>
+                          </td>
+                          <td>
+                            <div className="flex justify-end gap-1.5">
+                              <Button size="sm" variant="ghost" onClick={() => setModal({ karyawan: k })} aria-label={`Ubah ${k.nama}`}>
+                                <Pencil className="size-3.5" aria-hidden="true" /> Ubah
+                              </Button>
+                              <Button size="sm" variant="secondary" loading={toggling === k.id} onClick={() => toggleAktif(k)}>
+                                {k.aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableWrap>
+              )}
+            </LocalPaged>
           )
         }
       </AsyncContent>

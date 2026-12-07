@@ -61,6 +61,12 @@ function toInspection(row) {
     perbaikan: row.rework_qty,
     ditolak: row.rejected_qty,
     catatan: row.notes,
+    batchId: row.batch_id,
+    kode: row.product_sku ?? '',
+    ukuran: row.product_size ?? '',
+    kebutuhanNo: row.requirement_code ?? null,
+    tanggalProduksi: row.production_date ?? null,
+    waktu: row.created_at,
   };
 }
 
@@ -125,8 +131,42 @@ export const qcApi = {
     return (await listAll(root, { queue: 'pending' })).map(toBatch);
   },
 
-  async riwayat() {
-    return (await listAll(root + '/inspections')).map(toInspection);
+  /**
+   * Riwayat pemeriksaan QC berhalaman. `dari`/`sampai` (YYYY-MM-DD, opsional) memfilter tanggal pemeriksaan.
+   * Hasil: { rows, total, totalPages, totals: { lolos, perbaikan, ditolak } } — totals untuk seluruh filter.
+   */
+  async riwayat({ dari = '', sampai = '', page = 1, limit = 10 } = {}) {
+    const params = { page, limit };
+    if (dari) params.from = dari;
+    if (sampai) params.to = sampai;
+    const { items, meta } = await http.get(root + '/inspections', { params, withMeta: true });
+    const t = meta?.totals ?? {};
+    return {
+      rows: items.map(toInspection),
+      total: meta?.total ?? items.length,
+      totalPages: Math.max(1, meta?.total_pages ?? 1),
+      totals: { lolos: t.passed_qty ?? 0, perbaikan: t.rework_qty ?? 0, ditolak: t.rejected_qty ?? 0 },
+    };
+  },
+
+  /** Ringkasan satu batch beserta semua pemeriksaan dan pengembalian dari perbaikan, urut waktu. */
+  async riwayatBatch(batchId) {
+    const { batch, events } = await http.get(`${root}/${encodeURIComponent(batchId)}/events`);
+    return {
+      batch: toBatch(batch),
+      events: events.map((e) => ({
+        id: e.id,
+        jenis: e.event_type === 'inspection' ? 'pemeriksaan' : 'perbaikan_selesai',
+        tanggal: e.operation_date,
+        waktu: e.created_at,
+        oleh: e.actor_name ?? '–',
+        lolos: e.passed_qty,
+        perbaikan: e.rework_qty,
+        ditolak: e.rejected_qty,
+        diperbaiki: e.repaired_qty,
+        catatan: e.notes,
+      })),
+    };
   },
 
   inspect({ batchId, lolos, perbaikan, ditolak, catatan, action }) {

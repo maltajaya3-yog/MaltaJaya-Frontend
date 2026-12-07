@@ -1,6 +1,6 @@
 // Titik masuk API untuk seluruh halaman: `import { api } from '../services/api'`.
 //
-// - Modul backend ada di ./modules (auth, stok, pelanggan, nota, produksi, QC, piutang, dan kas).
+// - Modul backend ada di ./modules (auth, stok, pelanggan, nota, produksi, QC, piutang, kas, payroll, dan analisis).
 // - Modul lain di file ini masih MOCK yang meniru backend `/api/v1` (setiap fungsi diberi
 //   komentar endpoint rencananya). Saat endpoint siap, pindahkan ke ./modules/<nama>.js
 //   lalu daftarkan di objek `api` di bawah; komponen React tidak perlu diubah.
@@ -9,7 +9,7 @@
 // validasi ulang input, dan perubahan data atomik (semua atau tidak sama sekali).
 
 import { can } from '../config/roles';
-import { addDays, monthKey, periodOf, shiftMonth, todayISO, diffDays } from '../lib/date';
+import { todayISO, diffDays } from '../lib/date';
 import { ApiError } from './errors';
 import { clearDb, createSeed, loadDb, saveDb } from './mockDb';
 import { readSession } from './session';
@@ -22,17 +22,10 @@ import { piutangApi } from './modules/piutang';
 import { kasApi } from './modules/kas';
 import { payrollPeriodsApi } from './modules/payrollPeriods';
 import { attendanceApi } from './modules/attendance';
+import { analisisApi } from './modules/analisis';
 import { karyawanApi } from './modules/karyawan';
 import { mutasiApi, patungApi } from './modules/stok';
-import {
-  boronganRows,
-  currentNo,
-  nextId,
-  payBorongan,
-  payTetap,
-  piutangPerToko,
-  sisaNota,
-} from './domain';
+import { currentNo, nextId, sisaNota } from './domain';
 
 export { ApiError };
 
@@ -100,20 +93,6 @@ async function callRaw(permission, handler, { write = false } = {}) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Validasi (padanan skema Joi di backend)                             */
-/* ------------------------------------------------------------------ */
-
-function fail(message, field) {
-  throw new ApiError(422, message, field ? { field } : undefined);
-}
-
-function reqInt(value, label, min, max) {
-  const n = Number(value);
-  if (!Number.isSafeInteger(n) || n < min || n > max) fail(`${label} harus bilangan bulat ${min}–${max}.`);
-  return n;
-}
-
-/* ------------------------------------------------------------------ */
 /* Endpoint                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -136,139 +115,7 @@ export const api = {
   attendance: attendanceApi,
   karyawan: karyawanApi,
 
-  payroll: {
-    // GET /api/v1/payroll/periode
-    periods() {
-      return call('keuangan.view', (_d, { today }) => {
-        const current = periodOf(today);
-        return Array.from({ length: 6 }, (_, i) => {
-          const p = periodOf(addDays(current.start, -14 * i));
-          return { ...p, berjalan: i === 0 };
-        });
-      });
-    },
-
-    // GET /api/v1/payroll/borongan?periode=
-    borongan(periodeKey) {
-      return call('keuangan.view', (d) => boronganRows(d, periodeKey));
-    },
-
-    // GET /api/v1/payroll/tetap?periode=
-    tetap(periodeKey) {
-      return call('keuangan.view', (d) =>
-        d.pekerja
-          .filter((p) => p.tipe === 'tetap')
-          .map((p) => ({ pekerja: p, dibayar: d.payroll.find((x) => x.tipe === 'tetap' && x.periodeKey === periodeKey && x.pekerjaId === p.id) ?? null })),
-      );
-    },
-
-    // POST /api/v1/payroll/borongan
-    bayarBorongan({ periodeKey, pekerjaId }) {
-      return call(
-        'keuangan.edit',
-        (d, { oleh, today }) => {
-          if (periodOf(periodeKey).end >= today) fail('Periode belum berakhir. Gaji dibayar setelah periode selesai.');
-          return payBorongan(d, { periodeKey, pekerjaId: String(pekerjaId), tanggal: today, oleh });
-        },
-        { write: true },
-      );
-    },
-
-    // POST /api/v1/payroll/tetap
-    bayarTetap({ periodeKey, pekerjaId, hariKerja }) {
-      return call(
-        'keuangan.edit',
-        (d, { oleh, today }) => {
-          if (periodOf(periodeKey).end >= today) fail('Periode belum berakhir. Gaji dibayar setelah periode selesai.');
-          return payTetap(d, { periodeKey, pekerjaId: String(pekerjaId), hariKerja: reqInt(hariKerja, 'Hari kerja', 0, 14), tanggal: today, oleh });
-        },
-        { write: true },
-      );
-    },
-
-    // PATCH /api/v1/pekerja/:id
-    setGajiHarian(pekerjaId, gajiHarian) {
-      return call(
-        'keuangan.edit',
-        (d) => {
-          const p = d.pekerja.find((x) => x.id === pekerjaId && x.tipe === 'tetap');
-          if (!p) throw new ApiError(404, 'Karyawan tidak ditemukan.');
-          p.gajiHarian = reqInt(gajiHarian, 'Gaji harian', 0, 10_000_000);
-          return p;
-        },
-        { write: true },
-      );
-    },
-  },
-
-  analisis: {
-    // GET /api/v1/analisis/ringkasan?bulan=6
-    overview(jumlahBulan = 6) {
-      return call('analisis.view', (d, { today }) => {
-        const n = [3, 6].includes(Number(jumlahBulan)) ? Number(jumlahBulan) : 6;
-        const bulanList = Array.from({ length: n }, (_, i) => shiftMonth(monthKey(today), -(n - 1 - i)));
-        const awal = `${bulanList[0]}-01`;
-
-        const penjualan = bulanList.map((b) => {
-          const ns = d.nota.filter((x) => monthKey(x.tanggal) === b);
-          return {
-            bulan: b,
-            tunai: ns.filter((x) => x.metode === 'tunai').reduce((s, x) => s + x.total, 0),
-            tempo: ns.filter((x) => x.metode === 'tempo').reduce((s, x) => s + x.total, 0),
-          };
-        });
-
-        const kas = bulanList.map((b) => {
-          const ks = d.kas.filter((k) => monthKey(k.tanggal) === b && k.kategori !== 'Saldo awal');
-          return {
-            bulan: b,
-            masuk: ks.filter((k) => k.jenis === 'masuk').reduce((s, k) => s + k.jumlah, 0),
-            keluar: ks.filter((k) => k.jenis === 'keluar').reduce((s, k) => s + k.jumlah, 0),
-          };
-        });
-
-        const terjual = new Map();
-        for (const nota of d.nota.filter((x) => x.tanggal >= awal)) {
-          for (const it of nota.items) terjual.set(it.kode, (terjual.get(it.kode) ?? 0) + it.qty);
-        }
-        const topPatung = [...terjual.entries()]
-          .map(([kode, qty]) => {
-            const p = d.patung.find((x) => x.kode === kode);
-            return { kode, nama: `${p?.nama ?? kode} ${p?.ukuran ?? ''}`.trim(), qty };
-          })
-          .sort((a, b) => b.qty - a.qty)
-          .slice(0, 6);
-
-        const aging = { belum: 0, d30: 0, d60: 0, lebih: 0 };
-        for (const nota of d.nota.filter((x) => x.metode === 'tempo' && sisaNota(x) > 0)) {
-          const late = diffDays(today, nota.jatuhTempo);
-          const s = sisaNota(nota);
-          if (late <= 0) aging.belum += s;
-          else if (late <= 30) aging.d30 += s;
-          else if (late <= 60) aging.d60 += s;
-          else aging.lebih += s;
-        }
-
-        const perToko = piutangPerToko(d, today);
-        const bulanIni = penjualan[penjualan.length - 1];
-        return {
-          bulanList,
-          kpi: {
-            penjualanBulanIni: bulanIni.tunai + bulanIni.tempo,
-            totalPiutang: perToko.reduce((s, t) => s + t.sisa, 0),
-            piutangLewat: perToko.reduce((s, t) => s + t.lewatJatuhTempo, 0),
-            tokoLewat: perToko.filter((t) => t.lewatJatuhTempo > 0).length,
-            saldoKas: d.kas.reduce((s, k) => s + (k.jenis === 'masuk' ? k.jumlah : -k.jumlah), 0),
-          },
-          penjualan,
-          kas,
-          topPatung,
-          aging,
-          topPiutang: perToko.filter((t) => t.sisa > 0).sort((a, b) => b.lewatJatuhTempo - a.lewatJatuhTempo || b.sisa - a.sisa).slice(0, 5),
-        };
-      });
-    },
-  },
+  analisis: analisisApi,
 
   ai: {
     // POST /api/v1/ai/risiko  -> backend meneruskan ke FastAPI /predict

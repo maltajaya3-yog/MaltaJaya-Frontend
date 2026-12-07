@@ -5,6 +5,30 @@ import { cx } from '../../lib/cx';
 
 const SIZES = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl' };
 
+// Kunci scroll halaman selama ada modal terbuka. Lebar scrollbar yang hilang diganti padding-right
+// supaya isi halaman tidak bergeser/melebar. Dihitung bertingkat agar modal di atas modal aman.
+let lockCount = 0;
+let saved = null;
+
+function lockScroll() {
+  if (lockCount++ > 0) return;
+  const { style } = document.body;
+  const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+  saved = { overflow: style.overflow, paddingRight: style.paddingRight };
+  if (scrollbar > 0) {
+    const current = parseFloat(getComputedStyle(document.body).paddingRight) || 0;
+    style.paddingRight = `${current + scrollbar}px`;
+  }
+  style.overflow = 'hidden';
+}
+
+function unlockScroll() {
+  if (lockCount === 0 || --lockCount > 0) return;
+  document.body.style.overflow = saved?.overflow ?? '';
+  document.body.style.paddingRight = saved?.paddingRight ?? '';
+  saved = null;
+}
+
 export function Modal({ open, onClose, title, description, size = 'md', footer, children }) {
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -39,11 +63,10 @@ export function Modal({ open, onClose, title, description, size = 'md', footer, 
       }
     };
     document.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    lockScroll();
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
+      unlockScroll();
       previouslyFocused?.focus?.();
     };
   }, [open]);

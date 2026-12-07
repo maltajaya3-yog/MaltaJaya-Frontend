@@ -5,4 +5,5 @@ export const attendanceApi = {
   day: (date) => http.get('/attendances', { params: { date } }),
   create: (entry) => http.post('/attendances', entry),
   correct: (id, entry) => http.patch(`/attendances/${encodeURIComponent(id)}`, entry),
+  remove: (id) => http.delete(`/attendances/${encodeURIComponent(id)}`),
 };
