@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ExternalLink, Info, Lock, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useResource } from '../hooks/useResource';
+import { useLocalPage } from '../hooks/usePaged';
 import { api } from '../services/api';
 import { labelKategori } from '../services/modules/kas';
-import { monthKey, monthLabel, todayISO } from '../lib/date';
+import { monthKey, todayISO } from '../lib/date';
 import { rupiah, tanggal } from '../lib/format';
+import { cx } from '../lib/cx';
 import { cleanText, isIntInRange, MAX_RUPIAH } from '../lib/validate';
 import {
   AsyncContent,
@@ -17,10 +20,15 @@ import {
   Field,
   Input,
   invalidProps,
+  isRangeInvalid,
+  labelRentang,
   Modal,
   PageHeader,
+  PeriodFilter,
+  rangeOfPeriode,
   Select,
   StatCard,
+  TablePager,
   TableWrap,
 } from '../components/ui';
 
@@ -29,11 +37,23 @@ const KATEGORI = {
   masuk: ['lainnya'],
 };
 
-function KasModal({ onClose, onSaved }) {
+/** Tambah transaksi manual, atau ubah transaksi manual bila `entry` diberikan. */
+function KasModal({ entry, onClose, onSaved }) {
   const toast = useToast();
   const today = todayISO();
+  const editing = Boolean(entry);
   const [requestId] = useState(() => crypto.randomUUID());
-  const [form, setForm] = useState({ tanggal: today, jenis: 'keluar', kategori: KATEGORI.keluar[0], uraian: '', jumlah: '' });
+  const [form, setForm] = useState(() =>
+    editing
+      ? {
+          tanggal: entry.tanggal,
+          jenis: entry.jenis,
+          kategori: KATEGORI[entry.jenis].includes(entry.kodeKategori) ? entry.kodeKategori : KATEGORI[entry.jenis][0],
+          uraian: entry.uraian,
+          jumlah: String(entry.jumlah),
+        }
+      : { tanggal: today, jenis: 'keluar', kategori: KATEGORI.keluar[0], uraian: '', jumlah: '' },
+  );
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -48,8 +68,12 @@ function KasModal({ onClose, onSaved }) {
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
-      await toast.promise(api.kas.create({ ...form, requestId, jumlah: Number(form.jumlah) }), { loading: 'Menyimpan transaksi…', success: 'Transaksi kas dicatat.' });
-      onSaved(monthKey(form.tanggal));
+      const payload = { ...form, jumlah: Number(form.jumlah) };
+      await toast.promise(editing ? api.kas.update(entry.id, payload) : api.kas.create({ ...payload, requestId }), {
+        loading: 'Menyimpan transaksi…',
+        success: editing ? 'Transaksi kas diperbarui.' : 'Transaksi kas dicatat.',
+      });
+      onSaved(form.tanggal);
     } catch {
       setSaving(false);
     }
@@ -59,7 +83,7 @@ function KasModal({ onClose, onSaved }) {
     <Modal
       open
       onClose={() => !saving && onClose()}
-      title="Tambah transaksi kas"
+      title={editing ? 'Ubah transaksi kas' : 'Tambah transaksi kas'}
       description="Untuk transaksi seperti paket COD, bahan baku, dan biaya operasional."
       footer={
         <>
@@ -67,7 +91,7 @@ function KasModal({ onClose, onSaved }) {
             Batal
           </Button>
           <Button type="submit" form="kas-form" loading={saving}>
-            Simpan
+            {editing ? 'Simpan perubahan' : 'Simpan'}
           </Button>
         </>
       }
@@ -82,10 +106,24 @@ function KasModal({ onClose, onSaved }) {
         <Field label="Kategori" htmlFor="k-kategori">
           <Select id="k-kategori" value={form.kategori} onChange={(e) => setForm({ ...form, kategori: e.target.value })}>
             {KATEGORI[form.jenis].map((k) => (
-              <option key={k} value={k}>{labelKategori(k, form.jenis)}</option>
+              <option key={k} value={k}>
+                {labelKategori(k, form.jenis)}
+              </option>
             ))}
           </Select>
         </Field>
+        {form.jenis === 'masuk' && (
+          <p className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 sm:col-span-2">
+            <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>
+              Pembayaran piutang toko jangan dicatat di sini, karena sisa piutangnya tidak akan berkurang. Catat lewat{' '}
+              <Link to="/piutang" onClick={onClose} className="font-semibold underline underline-offset-2">
+                menu Piutang
+              </Link>{' '}
+              → tombol <b>Bayar</b>. Kas akan terisi otomatis.
+            </span>
+          </p>
+        )}
         <Field label="Tanggal" htmlFor="k-tanggal" error={errors.tanggal} required>
           <Input id="k-tanggal" type="date" max={today} value={form.tanggal} onChange={(e) => setForm({ ...form, tanggal: e.target.value })} {...invalidProps('k-tanggal', errors.tanggal)} />
         </Field>
@@ -132,180 +170,216 @@ function DeleteModal({ entry, onClose, onDeleted }) {
       <p className="text-sm text-slate-700">
         {tanggal(entry.tanggal)} · {entry.uraian} · <strong>{rupiah(entry.jumlah)}</strong>
       </p>
-      <p className="mt-2 text-xs text-slate-500">Saldo bulan ini dan bulan-bulan berikutnya akan dihitung ulang.</p>
+      <p className="mt-2 text-xs text-slate-500">Saldo setelah tanggal ini akan dihitung ulang.</p>
     </Modal>
   );
 }
 
-function BulanView({ bulan, canEdit, adding, onCloseAdd, onAdded }) {
-  const resource = useResource(() => api.kas.list(bulan), [bulan]);
-  const [deleting, setDeleting] = useState(null);
-  const cashReport = resource.loading || resource.error ? { ...resource, data: null } : resource;
+function JenisIcon({ jenis }) {
+  const masuk = jenis === 'masuk';
+  const Icon = masuk ? ArrowDownLeft : ArrowUpRight;
+  return (
+    <span className={cx('flex size-8 shrink-0 items-center justify-center rounded-full', masuk ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600')}>
+      <Icon className="size-4" aria-hidden="true" />
+    </span>
+  );
+}
 
+function TransaksiTable({ rows, canEdit, onEdit, onDelete, resetKey }) {
+  const pager = useLocalPage(rows, { limit: 10, resetKey });
   return (
     <>
-      <AsyncContent resource={cashReport}>
-        {(d) => {
-          const perKategori = Object.entries(
-            d.rows.filter((r) => r.jenis === 'keluar').reduce((acc, r) => ({ ...acc, [r.kategori]: (acc[r.kategori] ?? 0) + r.jumlah }), {}),
-          ).sort((a, b) => b[1] - a[1]);
-          return (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <StatCard label="Saldo awal" value={rupiah(d.saldoAwal)} />
-                <StatCard label="Pemasukan" value={rupiah(d.masuk)} tone="success" />
-                <StatCard label="Pengeluaran" value={rupiah(d.keluar)} tone="danger" />
-                <StatCard label="Saldo akhir" value={rupiah(d.saldoAkhir)} note={`Selisih ${d.masuk - d.keluar >= 0 ? '+' : ''}${rupiah(d.masuk - d.keluar)}`} />
-              </div>
-
-              <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
-                <Card title={`Transaksi ${monthLabel(bulan)}`}>
-                  {d.rows.length === 0 ? (
-                    <EmptyState title="Belum ada transaksi bulan ini" />
-                  ) : (
-                    <TableWrap>
-                      <table className="tbl">
-                        <thead>
-                          <tr>
-                            <th>Tanggal</th>
-                            <th>Uraian</th>
-                            <th className="num">Masuk</th>
-                            <th className="num">Keluar</th>
-                            <th className="num">Saldo</th>
-                    {canEdit && <th className="w-0" aria-label="Aksi" />}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {d.rows.map((r) => (
-                            <tr key={r.id}>
-                              <td className="whitespace-nowrap">{tanggal(r.tanggal)}</td>
-                              <td>
-                                <p className="text-slate-900">{r.uraian}</p>
-                                <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                                  {r.kategori}
-                                  <Badge tone={r.otomatis ? 'info' : 'neutral'}>{r.otomatis ? 'Otomatis' : 'Manual'}</Badge>
-                                </p>
-                              </td>
-                              <td className="num text-emerald-700">{r.jenis === 'masuk' ? rupiah(r.jumlah) : ''}</td>
-                              <td className="num text-red-700">{r.jenis === 'keluar' ? rupiah(r.jumlah) : ''}</td>
-                              <td className="num font-medium">{rupiah(r.saldo)}</td>
-                              {canEdit && (
-                                <td>
-                                  {!r.otomatis && (
-                                    <Button variant="ghost" size="sm" onClick={() => setDeleting(r)} aria-label={`Hapus transaksi ${r.uraian}`}>
-                                      <Trash2 className="size-3.5" aria-hidden="true" />
-                                    </Button>
-                                  )}
-                                </td>
-                              )}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </TableWrap>
-                  )}
-                </Card>
-
-                <Card title="Pengeluaran per kategori" bodyClassName="p-4">
-                  {perKategori.length === 0 ? (
-                    <p className="text-sm text-slate-500">Belum ada pengeluaran.</p>
-                  ) : (
-                    <ul className="space-y-3">
-                      {perKategori.map(([k, v]) => (
-                        <li key={k}>
-                          <div className="flex justify-between gap-2 text-sm">
-                            <span className="text-slate-700">{k}</span>
-                            <span className="font-medium tabular-nums">{rupiah(v)}</span>
-                          </div>
-                          <div className="mt-1 h-1.5 rounded-full bg-slate-100">
-                            <div className="h-1.5 rounded-full bg-brand-500" style={{ width: `${Math.max(2, (v / d.keluar) * 100)}%` }} />
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </Card>
-              </div>
-            </div>
-          );
-        }}
-      </AsyncContent>
-
-      {adding && (
-        <KasModal
-          onClose={onCloseAdd}
-          onSaved={(m) => {
-            onAdded(m);
-            resource.reload();
-          }}
-        />
+      <TableWrap>
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>Uraian</th>
+              <th className="num">Masuk</th>
+              <th className="num">Keluar</th>
+              <th className="num">Saldo</th>
+              {canEdit && (
+                <th className="w-0">
+                  <span className="sr-only">Aksi</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {pager.rows.map((r) => (
+              <tr key={r.id}>
+                <td className="whitespace-nowrap text-slate-700">{tanggal(r.tanggal)}</td>
+                <td>
+                  <div className="flex items-center gap-3">
+                    <JenisIcon jenis={r.jenis} />
+                    <div className="min-w-0">
+                      <p className="font-medium text-slate-900">{r.uraian}</p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                        {r.kategori}
+                        <Badge tone={r.otomatis ? 'info' : 'neutral'}>{r.otomatis ? 'Otomatis' : 'Manual'}</Badge>
+                      </p>
+                    </div>
+                  </div>
+                </td>
+                <td className="num font-medium text-emerald-700">{r.jenis === 'masuk' ? rupiah(r.jumlah) : <span className="text-slate-300">–</span>}</td>
+                <td className="num font-medium text-red-700">{r.jenis === 'keluar' ? rupiah(r.jumlah) : <span className="text-slate-300">–</span>}</td>
+                <td className="num font-semibold text-slate-900">{rupiah(r.saldo)}</td>
+                {canEdit && (
+                  <td>
+                    {r.otomatis ? (
+                      r.sumber?.to ? (
+                        <Link
+                          to={r.sumber.to}
+                          title={`${r.sumber.hint}. Untuk mengoreksi, ubah dari sana.`}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap text-brand-700 hover:bg-brand-50"
+                        >
+                          {r.sumber.label} <ExternalLink className="size-3" aria-hidden="true" />
+                        </Link>
+                      ) : (
+                        <span className="text-xs text-slate-400" title={r.sumber?.hint}>
+                          <Lock className="inline size-3" aria-hidden="true" />
+                        </span>
+                      )
+                    ) : (
+                      <div className="flex justify-end gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => onEdit(r)} aria-label={`Ubah transaksi ${r.uraian}`} title="Ubah">
+                          <Pencil className="size-3.5" aria-hidden="true" />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => onDelete(r)} aria-label={`Hapus transaksi ${r.uraian}`} title="Hapus" className="text-red-600 hover:bg-red-50">
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableWrap>
+      {canEdit && rows.some((r) => r.otomatis) && (
+        <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">
+          Transaksi <Badge tone="info">Otomatis</Badge> dibuat oleh menu lain (nota tunai, pembayaran piutang, payroll), jadi tidak bisa diubah di sini. Klik tautannya untuk
+          membuka sumbernya.
+        </p>
       )}
-      {deleting && (
-        <DeleteModal
-          entry={deleting}
-          onClose={() => setDeleting(null)}
-          onDeleted={() => {
-            setDeleting(null);
-            resource.reload();
-          }}
-        />
-      )}
+      <TablePager pager={pager} />
     </>
+  );
+}
+
+function PengeluaranPerKategori({ rows, total }) {
+  const perKategori = Object.entries(
+    rows.filter((r) => r.jenis === 'keluar').reduce((acc, r) => ({ ...acc, [r.kategori]: (acc[r.kategori] ?? 0) + r.jumlah }), {}),
+  ).sort((a, b) => b[1] - a[1]);
+  return (
+    <Card title="Pengeluaran per kategori" bodyClassName="p-5">
+      {perKategori.length === 0 ? (
+        <p className="text-sm text-slate-500">Belum ada pengeluaran.</p>
+      ) : (
+        <ul className="space-y-3.5">
+          {perKategori.map(([k, v]) => (
+            <li key={k}>
+              <div className="flex justify-between gap-2 text-sm">
+                <span className="text-slate-700">{k}</span>
+                <span className="font-medium tabular-nums">{rupiah(v)}</span>
+              </div>
+              <div className="mt-1.5 h-1.5 rounded-full bg-slate-100">
+                <div className="h-1.5 rounded-full bg-red-400" style={{ width: `${Math.max(2, (v / total) * 100)}%` }} />
+              </div>
+              <p className="mt-0.5 text-right text-[11px] text-slate-400 tabular-nums">{Math.round((v / total) * 100)}%</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 
 export default function Kas() {
   const { can } = useAuth();
-  const months = useResource(() => api.kas.months(), []);
-  const [bulan, setBulan] = useState(null);
-  const [adding, setAdding] = useState(false);
+  const canEdit = can('keuangan.edit');
+  const today = todayISO();
+  const [periode, setPeriode] = useState('bulan');
+  const [custom, setCustom] = useState({ dari: `${monthKey(today)}-01`, sampai: today });
+  const [modal, setModal] = useState(null); // { type: 'add' | 'edit' | 'delete', entry? }
+  const range = rangeOfPeriode(periode, custom);
+  const rangeInvalid = isRangeInvalid(periode, range);
+  const query = rangeInvalid ? { dari: '', sampai: '' } : range;
+  const resource = useResource(() => api.kas.list(query), [query.dari, query.sampai]);
+  const report = resource.loading || resource.error ? { ...resource, data: null } : resource;
+
+  const afterSave = (tgl) => {
+    setModal(null);
+    // Transaksi di luar periode yang dipilih: pindah ke rentang yang memuatnya supaya langsung terlihat.
+    if (tgl && ((query.dari && tgl < query.dari) || (query.sampai && tgl > query.sampai))) {
+      setPeriode('rentang');
+      setCustom({ dari: tgl, sampai: today });
+    } else {
+      resource.reload();
+    }
+  };
 
   return (
     <>
       <PageHeader
-        title="Kas bulanan"
+        title="Kas"
         description="Penjualan tunai dan pembayaran piutang tercatat otomatis. Pengeluaran seperti paket COD dicatat manual."
         actions={
-          can('keuangan.edit') && (
-            <Button onClick={() => setAdding(true)}>
+          canEdit && (
+            <Button onClick={() => setModal({ type: 'add' })}>
               <Plus className="size-4" aria-hidden="true" /> Tambah transaksi
             </Button>
           )
         }
       />
-      <AsyncContent resource={months}>
-        {(list) => {
-          const selected = bulan ?? list[0];
-          const options = list.includes(selected) ? list : [...list, selected].sort().reverse();
-          return (
-            <>
-              <div className="mb-4 max-w-xs">
-                <Field label="Bulan" htmlFor="bulan">
-                  <Select id="bulan" value={selected} onChange={(e) => setBulan(e.target.value)}>
-                    {options.map((m) => (
-                      <option key={m} value={m}>
-                        {monthLabel(m)}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              </div>
-              <BulanView
-                key={selected}
-                bulan={selected}
-                canEdit={can('keuangan.edit')}
-                adding={adding}
-                onCloseAdd={() => setAdding(false)}
-                onAdded={(m) => {
-                  setAdding(false);
-                  setBulan(m);
-                  if (!list.includes(m)) months.reload();
-                }}
-              />
-            </>
-          );
-        }}
+
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <PeriodFilter
+          value={periode}
+          onChange={setPeriode}
+          custom={custom}
+          onCustomChange={setCustom}
+          options={['bulan', 'bulanLalu', '3bulan', 'semua', 'rentang']}
+        />
+        <p className="text-sm text-slate-500">
+          Periode: <span className="font-medium text-slate-700">{labelRentang(query)}</span>
+        </p>
+      </div>
+      {rangeInvalid && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">Tanggal awal tidak boleh setelah tanggal akhir.</p>}
+
+      <AsyncContent resource={report}>
+        {(d) => (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <StatCard label="Saldo awal" value={rupiah(d.saldoAwal)} note={query.dari ? `Sebelum ${tanggal(query.dari)}` : 'Awal pencatatan'} icon={Wallet} />
+              <StatCard label="Pemasukan" value={rupiah(d.masuk)} tone="success" icon={ArrowDownLeft} note={`${d.rows.filter((r) => r.jenis === 'masuk').length} transaksi`} />
+              <StatCard label="Pengeluaran" value={rupiah(d.keluar)} tone="danger" icon={ArrowUpRight} note={`${d.rows.filter((r) => r.jenis === 'keluar').length} transaksi`} />
+              <StatCard label="Saldo akhir" value={rupiah(d.saldoAkhir)} note={`Selisih ${d.masuk - d.keluar >= 0 ? '+' : ''}${rupiah(d.masuk - d.keluar)}`} icon={Wallet} />
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
+              <Card title={`Transaksi · ${labelRentang(query)}`}>
+                {d.rows.length === 0 ? (
+                  <EmptyState icon={Wallet} title="Belum ada transaksi pada periode ini" description="Coba pilih periode lain." />
+                ) : (
+                  <TransaksiTable
+                    rows={d.rows}
+                    canEdit={canEdit}
+                    resetKey={`${query.dari}|${query.sampai}`}
+                    onEdit={(entry) => setModal({ type: 'edit', entry })}
+                    onDelete={(entry) => setModal({ type: 'delete', entry })}
+                  />
+                )}
+              </Card>
+              <PengeluaranPerKategori rows={d.rows} total={d.keluar} />
+            </div>
+          </div>
+        )}
       </AsyncContent>
+
+      {(modal?.type === 'add' || modal?.type === 'edit') && <KasModal entry={modal.entry} onClose={() => setModal(null)} onSaved={afterSave} />}
+      {modal?.type === 'delete' && <DeleteModal entry={modal.entry} onClose={() => setModal(null)} onDeleted={() => afterSave(null)} />}
     </>
   );
 }

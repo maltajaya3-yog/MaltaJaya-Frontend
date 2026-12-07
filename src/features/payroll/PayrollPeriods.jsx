@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { useResource } from '../../hooks/useResource';
 import { angka, rupiah, tanggal } from '../../lib/format';
-import { AsyncContent, Badge, Button, ButtonLink, Card, EmptyState, Field, Modal, Notice, Select, TableWrap } from '../../components/ui';
+import { AsyncContent, Badge, Button, ButtonLink, Card, EmptyState, Field, LocalPaged, Modal, Notice, Select, TableWrap } from '../../components/ui';
 import { api } from '../../services/api';
 import { CreatePayrollDraft } from './CreatePayrollDraft';
 
@@ -34,7 +34,7 @@ function ConfirmPeriodPayment({ period, onClose, onSaved }) {
     try {
       await toast.promise(api.payrollPeriods.recordPayment(period.id, period.net_total), {
         loading: 'Mencatat pembayaran periode…',
-        success: 'Pembayaran periode tercatat di Kas Bulanan.',
+        success: 'Pembayaran periode tercatat di Kas.',
       });
       onSaved();
     } catch (error) {
@@ -57,7 +57,7 @@ function ConfirmPeriodPayment({ period, onClose, onSaved }) {
       }
     >
       <p className="text-sm text-slate-700">
-        Konfirmasikan setelah gaji dibayarkan. Kas Bulanan akan mencatat satu pengeluaran sebesar <strong>{rupiah(period.net_total)}</strong>.
+        Konfirmasikan setelah gaji dibayarkan. Kas akan mencatat satu pengeluaran sebesar <strong>{rupiah(period.net_total)}</strong>.
       </p>
     </Modal>
   );
@@ -107,7 +107,7 @@ function PeriodDetails({ id, canPay }) {
                   {canPay && !period.payment_blocked_reason && (
                     <Button onClick={() => setConfirming(period)} disabled={recalculating}>Catat pembayaran periode</Button>
                   )}
-                  {cash && <ButtonLink to="/kas" variant="secondary">Buka Kas Bulanan</ButtonLink>}
+                  {cash && <ButtonLink to="/kas" variant="secondary">Buka Kas</ButtonLink>}
                 </div>
               </div>
               {cash && (
@@ -123,28 +123,32 @@ function PeriodDetails({ id, canPay }) {
                 </div>
               )}
               {period.items.length > 0 && (
-                <TableWrap>
-                  <table className="tbl">
-                    <thead>
-                      <tr>
-                        <th>Pekerja</th>
-                        <th>Jenis</th>
-                        <th>Dasar hitung</th>
-                        <th className="num">Gaji bersih</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {period.items.map((item) => (
-                        <tr key={item.id}>
-                          <td>{item.full_name} <span className="text-xs text-slate-500">{item.employee_code}</span></td>
-                          <td>{TYPES[item.payroll_type]}</td>
-                          <td className="text-xs"><SlipBasis item={item} /></td>
-                          <td className="num">{rupiah(item.net_pay)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </TableWrap>
+                <LocalPaged rows={period.items}>
+                  {(pageRows) => (
+                    <TableWrap>
+                      <table className="tbl">
+                        <thead>
+                          <tr>
+                            <th>Pekerja</th>
+                            <th>Jenis</th>
+                            <th>Dasar hitung</th>
+                            <th className="num">Gaji bersih</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pageRows.map((item) => (
+                            <tr key={item.id}>
+                              <td>{item.full_name} <span className="text-xs text-slate-500">{item.employee_code}</span></td>
+                              <td>{TYPES[item.payroll_type]}</td>
+                              <td className="text-xs"><SlipBasis item={item} /></td>
+                              <td className="num">{rupiah(item.net_pay)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </TableWrap>
+                  )}
+                </LocalPaged>
               )}
             </Card>
           );

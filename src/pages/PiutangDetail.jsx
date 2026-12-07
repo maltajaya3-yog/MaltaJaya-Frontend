@@ -1,13 +1,104 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Banknote } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useResource } from '../hooks/useResource';
+import { useLocalPage } from '../hooks/usePaged';
 import { api } from '../services/api';
 import { rupiah, tanggal } from '../lib/format';
-import { AsyncContent, Button, ButtonLink, Card, EmptyState, PageHeader, StatCard, TableWrap } from '../components/ui';
+import { AsyncContent, Button, ButtonLink, Card, EmptyState, PageHeader, StatCard, TablePager, TableWrap } from '../components/ui';
 import { BayarModal } from '../features/piutang/BayarModal';
 import { NotaStatus } from '../components/StatusBadge';
+
+function NotaTerbukaTable({ rows, canPay, disabled, onPay }) {
+  const pager = useLocalPage(rows, { limit: 10 });
+  return (
+    <>
+      <TableWrap>
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>No. nota</th>
+              <th>Tanggal</th>
+              <th>Jatuh tempo</th>
+              <th className="num">Total</th>
+              <th className="num">Sisa</th>
+              <th>Status</th>
+              {canPay && (
+                <th className="w-0">
+                  <span className="sr-only">Aksi</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {pager.rows.map((n) => (
+              <tr key={n.id}>
+                <td>
+                  <Link to={`/nota/${n.id}`} className="font-mono text-xs font-medium text-brand-700 hover:underline">
+                    {n.no}
+                  </Link>
+                </td>
+                <td className="whitespace-nowrap">{tanggal(n.tanggal)}</td>
+                <td className="whitespace-nowrap">{tanggal(n.jatuhTempo)}</td>
+                <td className="num">{rupiah(n.total)}</td>
+                <td className="num font-semibold">{rupiah(n.sisa)}</td>
+                <td>
+                  <NotaStatus status={n.status} />
+                </td>
+                {canPay && (
+                  <td>
+                    <Button size="sm" disabled={disabled} onClick={() => onPay(n)}>
+                      <Banknote className="size-3.5" aria-hidden="true" /> Bayar
+                    </Button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableWrap>
+      <TablePager pager={pager} />
+    </>
+  );
+}
+
+function BukuTable({ rows }) {
+  // Terbaru dulu supaya halaman pertama berisi transaksi terakhir.
+  const pager = useLocalPage([...rows].reverse(), { limit: 10 });
+  return (
+    <>
+      <TableWrap>
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>Uraian</th>
+              <th className="num">Debit</th>
+              <th className="num">Kredit</th>
+              <th className="num">Saldo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pager.rows.map((r) => (
+              <tr key={r.id}>
+                <td className="whitespace-nowrap text-slate-700">{tanggal(r.tanggal)}</td>
+                <td>
+                  <p className="text-slate-900">{r.uraian}</p>
+                  {r.jatuhTempo && <p className="text-xs text-slate-500">Jatuh tempo {tanggal(r.jatuhTempo)}</p>}
+                </td>
+                <td className="num">{r.debit ? rupiah(r.debit) : <span className="text-slate-300">–</span>}</td>
+                <td className="num font-medium text-emerald-700">{r.kredit ? rupiah(r.kredit) : <span className="text-slate-300">–</span>}</td>
+                <td className="num font-semibold">{rupiah(r.saldo)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableWrap>
+      <TablePager pager={pager} />
+    </>
+  );
+}
 
 export default function PiutangDetail() {
   const { tokoId } = useParams();
@@ -28,7 +119,7 @@ export default function PiutangDetail() {
         }
       />
       <AsyncContent resource={resource}>
-        {({ toko, buku, notaTerbuka, sisa, lewatJatuhTempo, totalDebit, totalKredit }) => {
+        {({ buku, notaTerbuka, sisa, lewatJatuhTempo, totalDebit, totalKredit }) => {
           return (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -42,47 +133,7 @@ export default function PiutangDetail() {
                 {notaTerbuka.length === 0 ? (
                   <EmptyState title="Tidak ada nota tempo terbuka" />
                 ) : (
-                  <TableWrap>
-                    <table className="tbl">
-                      <thead>
-                        <tr>
-                          <th>No. nota</th>
-                          <th>Tanggal</th>
-                          <th>Jatuh tempo</th>
-                          <th className="num">Total</th>
-                          <th className="num">Sisa</th>
-                          <th>Status</th>
-                          {canPay && <th className="w-0" aria-label="Aksi" />}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {notaTerbuka.map((n) => (
-                          <tr key={n.id}>
-                            <td>
-                              <Link to={`/nota/${n.id}`} className="font-mono text-xs font-medium text-brand-700 hover:underline">
-                                {n.no}
-                              </Link>
-                            </td>
-                            <td className="whitespace-nowrap">{tanggal(n.tanggal)}</td>
-                            <td className="whitespace-nowrap">{tanggal(n.jatuhTempo)}</td>
-                            <td className="num">{rupiah(n.total)}</td>
-                            <td className="num font-medium">{rupiah(n.sisa)}</td>
-                            <td>
-                              <NotaStatus status={n.status} />
-                            </td>
-                            {canPay && (
-                              <td>
-                                <Button variant="secondary" size="sm" disabled={resource.loading}
-                                  onClick={() => setPayment({ tokoId, nota: n })}>
-                                  Catat pembayaran
-                                </Button>
-                              </td>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </TableWrap>
+                  <NotaTerbukaTable rows={notaTerbuka} canPay={canPay} disabled={resource.loading} onPay={(n) => setPayment({ tokoId, notaId: n.id })} />
                 )}
               </Card>
 
@@ -90,40 +141,14 @@ export default function PiutangDetail() {
                 {buku.length === 0 ? (
                   <EmptyState title="Belum ada transaksi tempo dengan toko ini" />
                 ) : (
-                  <TableWrap>
-                    <table className="tbl">
-                      <thead>
-                        <tr>
-                          <th>Tanggal</th>
-                          <th>Uraian</th>
-                          <th className="num">Debit</th>
-                          <th className="num">Kredit</th>
-                          <th className="num">Saldo</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {buku.map((r) => (
-                          <tr key={r.id}>
-                            <td className="whitespace-nowrap">{tanggal(r.tanggal)}</td>
-                            <td>
-                              {r.uraian}
-                              {r.jatuhTempo && <span className="text-xs text-slate-500"> · jatuh tempo {tanggal(r.jatuhTempo)}</span>}
-                            </td>
-                            <td className="num">{r.debit ? rupiah(r.debit) : ''}</td>
-                            <td className="num text-emerald-700">{r.kredit ? rupiah(r.kredit) : ''}</td>
-                            <td className="num font-medium">{rupiah(r.saldo)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </TableWrap>
+                  <BukuTable rows={buku} />
                 )}
               </Card>
               {canPay && payment?.tokoId === tokoId && (
                 <BayarModal
-                  key={payment.nota.id}
-                  nota={payment.nota}
-                  namaToko={toko.nama}
+                  key={payment.notaId}
+                  tokoId={tokoId}
+                  notaId={payment.notaId}
                   onClose={() => setPayment(null)}
                   onSaved={() => {
                     setPayment(null);

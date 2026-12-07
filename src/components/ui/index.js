@@ -7,6 +7,7 @@ export {
   AsyncContent,
   Badge,
   Card,
+  CardFooter,
   EmptyState,
   ErrorState,
   Loading,
@@ -16,3 +17,5 @@ export {
   TableWrap,
   Tabs,
 } from './Display';
+export { LocalPaged, TablePager } from './TablePager';
+export { PeriodFilter, PERIODE_LABEL, rangeOfPeriode, labelRentang, isRangeInvalid } from './PeriodFilter';

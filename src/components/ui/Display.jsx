@@ -35,15 +35,62 @@ export function Card({ title, actions, className, bodyClassName, children }) {
   );
 }
 
-export function StatCard({ label, value, note, tone = 'default' }) {
-  const toneCls = { default: 'text-slate-900', danger: 'text-red-700', success: 'text-emerald-700' }[tone];
-  return (
-    <div className="card px-5 py-4">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className={cx('mt-1.5 text-2xl font-bold tracking-tight tabular-nums', toneCls)}>{value}</p>
-      {note && <p className="mt-0.5 text-xs text-slate-500">{note}</p>}
-    </div>
+const STAT_ICON_TONES = {
+  default: 'bg-brand-50 text-brand-700',
+  danger: 'bg-red-50 text-red-600',
+  success: 'bg-emerald-50 text-emerald-600',
+  warning: 'bg-amber-50 text-amber-700',
+};
+
+/**
+ * Kartu angka ringkas. Opsional: `icon` (komponen lucide), `trend` ({ value: teks, up: boolean|null })
+ * dan `to` (tautan detail).
+ */
+export function StatCard({ label, value, note, tone = 'default', icon: Icon, trend, to }) {
+  const toneCls = { default: 'text-slate-900', danger: 'text-red-700', success: 'text-emerald-700', warning: 'text-amber-800' }[tone];
+  const body = (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-xs font-medium text-slate-500">{label}</p>
+        {Icon && (
+          <span className={cx('hidden size-8 shrink-0 items-center justify-center rounded-lg sm:flex', STAT_ICON_TONES[tone] ?? STAT_ICON_TONES.default)} aria-hidden="true">
+            <Icon className="size-4" />
+          </span>
+        )}
+      </div>
+      <p className={cx('text-lg font-bold tracking-tight tabular-nums break-words sm:text-2xl', Icon ? 'mt-1 sm:-mt-1' : 'mt-1.5', toneCls)}>{value}</p>
+      {(note || trend) && (
+        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
+          {trend && (
+            <span
+              className={cx(
+                'inline-flex items-center rounded px-1.5 py-0.5 font-medium tabular-nums',
+                trend.up === true && 'bg-emerald-50 text-emerald-700',
+                trend.up === false && 'bg-red-50 text-red-700',
+                trend.up == null && 'bg-slate-100 text-slate-600',
+              )}
+            >
+              {trend.value}
+            </span>
+          )}
+          {note}
+        </p>
+      )}
+    </>
   );
+  if (to) {
+    return (
+      <Link to={to} className="card block px-4 py-4 sm:px-5 transition-colors hover:border-brand-300 focus-visible:border-brand-400">
+        {body}
+      </Link>
+    );
+  }
+  return <div className="card px-4 py-4 sm:px-5">{body}</div>;
+}
+
+/** Bagian bawah kartu tabel: tempat pagination, dipisah garis tipis. */
+export function CardFooter({ children }) {
+  return <div className="border-t border-slate-100 px-5 py-3">{children}</div>;
 }
 
 const BADGE_TONES = {

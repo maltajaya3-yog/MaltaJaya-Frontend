@@ -7,7 +7,8 @@ import { api } from '../services/api';
 import { tanggal } from '../lib/format';
 import { todayISO } from '../lib/date';
 import { cleanText, isIntInRange } from '../lib/validate';
-import { AsyncContent, Button, Card, EmptyState, Field, Input, invalidProps, Modal, PageHeader, TableWrap, Tabs } from '../components/ui';
+import { AsyncContent, Button, EmptyState, Field, Input, invalidProps, Modal, PageHeader, Tabs } from '../components/ui';
+import { RiwayatQc } from '../features/qc/RiwayatQc';
 
 function InspectModal({ batch, onClose, onSaved }) {
   const toast = useToast();
@@ -96,13 +97,14 @@ export default function QualityControl() {
   const { can } = useAuth();
   const [tab, setTab] = useState('antrean');
   const [inspecting, setInspecting] = useState(null);
-  const resource = useResource(() => Promise.all([api.qc.antrean(), api.qc.riwayat()]), []);
+  const [riwayatKey, setRiwayatKey] = useState(0);
+  const resource = useResource(() => api.qc.antrean(), []);
 
   return (
     <>
       <PageHeader title="Quality Control" description="Hanya patung yang lolos QC yang dicatat sebagai stok barang jadi dan dihitung untuk gaji borongan." />
       <AsyncContent resource={resource}>
-        {([antrean, riwayat]) => (
+        {(antrean) => (
           <>
             <Tabs
               label="Bagian QC"
@@ -158,44 +160,7 @@ export default function QualityControl() {
                 </div>
               )
             ) : (
-              <Card>
-                {riwayat.length === 0 ? (
-                  <EmptyState title="Belum ada riwayat QC" />
-                ) : (
-                  <TableWrap>
-                    <table className="tbl">
-                      <thead>
-                        <tr>
-                          <th>Tanggal</th>
-                          <th>Batch</th>
-                          <th>Patung</th>
-                          <th>Perajin</th>
-                          <th className="num">Lolos</th>
-                          <th className="num">Perbaikan</th>
-                          <th className="num">Ditolak</th>
-                          <th>Catatan</th>
-                          <th>Pemeriksa</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {riwayat.map((l) => (
-                          <tr key={l.id}>
-                            <td className="whitespace-nowrap">{tanggal(l.tanggal)}</td>
-                            <td className="font-mono text-xs">{l.batchNo}</td>
-                            <td>{l.nama}</td>
-                            <td className="whitespace-nowrap text-slate-600">{l.perajin}</td>
-                            <td className="num font-medium text-emerald-700">{l.lolos || '–'}</td>
-                            <td className={`num ${l.perbaikan ? 'font-medium text-red-700' : ''}`}>{l.perbaikan || '–'}</td>
-                            <td className="num">{l.ditolak || '–'}</td>
-                            <td className="text-slate-600">{l.catatan || '–'}</td>
-                            <td className="whitespace-nowrap text-slate-500">{l.oleh}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </TableWrap>
-                )}
-              </Card>
+              <RiwayatQc key={riwayatKey} />
             )}
             {inspecting && (
               <InspectModal
@@ -205,6 +170,7 @@ export default function QualityControl() {
                 onSaved={() => {
                   setInspecting(null);
                   resource.reload();
+                  setRiwayatKey((k) => k + 1);
                 }}
               />
             )}

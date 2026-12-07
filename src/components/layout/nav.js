@@ -34,7 +34,7 @@ export const NAV_GROUPS = [
     items: [
       { to: '/piutang', label: 'Transaksi & Piutang', short: 'Piutang', icon: Store, perm: 'keuangan.view' },
       { to: '/payroll', label: 'Payroll', short: 'Payroll', icon: Wallet, perm: 'keuangan.view' },
-      { to: '/kas', label: 'Kas Bulanan', short: 'Kas', icon: Landmark, perm: 'keuangan.view' },
+      { to: '/kas', label: 'Kas', short: 'Kas', icon: Landmark, perm: 'keuangan.view' },
     ],
   },
   {

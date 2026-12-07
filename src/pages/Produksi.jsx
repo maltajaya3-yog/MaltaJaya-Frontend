@@ -4,24 +4,12 @@ import { Hammer, Plus, Wrench, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useResource } from '../hooks/useResource';
+import { useLocalPage } from '../hooks/usePaged';
 import { api } from '../services/api';
 import { angka, tanggal } from '../lib/format';
 import { todayISO } from '../lib/date';
 import { cleanText, isIntInRange } from '../lib/validate';
-import {
-  AsyncContent,
-  Button,
-  Card,
-  EmptyState,
-  Field,
-  Input,
-  invalidProps,
-  Modal,
-  PageHeader,
-  Select,
-  TableWrap,
-  Tabs,
-} from '../components/ui';
+import { AsyncContent, Button, Card, EmptyState, Field, Input, invalidProps, Modal, PageHeader, Select, TablePager, TableWrap, Tabs } from '../components/ui';
 import { BatchStatus, KebutuhanStatus } from '../components/StatusBadge';
 
 function KebutuhanModal({ patung, onClose, onSaved }) {
@@ -293,6 +281,7 @@ const KEBUTUHAN_FILTER = [
 
 function KebutuhanTab({ data, filter, onFilter, canCreate, canWork, onCreate, onWork, onCancel }) {
   const showActions = canCreate || canWork;
+  const pager = useLocalPage(data, { limit: 10, resetKey: filter });
   return (
     <Card
       title="Kebutuhan produksi"
@@ -332,7 +321,7 @@ function KebutuhanTab({ data, filter, onFilter, canCreate, canWork, onCreate, on
               </tr>
             </thead>
             <tbody>
-              {data.map((k) => (
+              {pager.rows.map((k) => (
                 <tr key={k.id}>
                   <td className="font-mono text-xs whitespace-nowrap">{k.no}</td>
                   <td className="whitespace-nowrap">{tanggal(k.tanggal)}</td>
@@ -376,6 +365,7 @@ function KebutuhanTab({ data, filter, onFilter, canCreate, canWork, onCreate, on
           </table>
         </TableWrap>
       )}
+      <TablePager pager={pager} />
     </Card>
   );
 }
@@ -383,12 +373,13 @@ function KebutuhanTab({ data, filter, onFilter, canCreate, canWork, onCreate, on
 function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
   const [filter, setFilter] = useState('aktif');
   const rows = data.filter((b) => (filter === 'semua' ? true : filter === 'aktif' ? b.status !== 'selesai' : b.status === 'selesai'));
+  const pager = useLocalPage(rows, { limit: 10, resetKey: filter });
   return (
     <Card
       title="Batch produksi"
       actions={
         <div className="flex gap-2">
-          <Select aria-label="Filter batch" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 w-36 py-1">
+          <Select aria-label="Filter batch" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 w-44 py-1">
             <option value="aktif">Masih berjalan</option>
             <option value="selesai">Selesai</option>
             <option value="semua">Semua</option>
@@ -422,7 +413,7 @@ function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((b) => (
+              {pager.rows.map((b) => (
                 <tr key={b.id}>
                   <td className="font-mono text-xs break-all">
                     {b.no}
@@ -456,6 +447,7 @@ function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
           </table>
         </TableWrap>
       )}
+      <TablePager pager={pager} />
     </Card>
   );
 }

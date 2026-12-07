@@ -3,119 +3,43 @@ import { Link } from 'react-router-dom';
 import { RefreshCw, Sparkles } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { useResource } from '../hooks/useResource';
+import { paginate } from '../hooks/usePaged';
 import { api } from '../services/api';
-import { monthLabel } from '../lib/date';
-import { persen, rupiah, waktu } from '../lib/format';
-import { AsyncContent, Button, Card, EmptyState, Notice, PageHeader, Select, StatCard, TableWrap } from '../components/ui';
-import { BarChart, HBarList } from '../components/charts';
+import { rupiah, waktu } from '../lib/format';
+import { AsyncContent, Button, Card, EmptyState, Notice, PageHeader, Pagination, Select, TableWrap } from '../components/ui';
 import { RisikoBadge } from '../components/StatusBadge';
-
-const compact = new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 });
-const rp = (v, short) => (short ? compact.format(v) : rupiah(v));
+import { GrafikKas, GrafikPenjualan, KpiOwner, PatungTerlaris, UmurPiutang } from '../features/dasbor/RingkasanOwner';
+import { PrioritasPenagihan } from '../features/dasbor/PrioritasPenagihan';
 
 function Dasbor({ data }) {
-  const { kpi } = data;
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Penjualan bulan ini" value={rupiah(kpi.penjualanBulanIni)} />
-        <StatCard label="Total piutang" value={rupiah(kpi.totalPiutang)} />
-        <StatCard
-          label="Lewat jatuh tempo"
-          value={rupiah(kpi.piutangLewat)}
-          note={kpi.totalPiutang ? `${persen(kpi.piutangLewat / kpi.totalPiutang)} dari piutang · ${kpi.tokoLewat} toko` : undefined}
-          tone={kpi.piutangLewat ? 'danger' : 'default'}
-        />
-        <StatCard label="Saldo kas" value={rupiah(kpi.saldoKas)} />
-      </div>
-
+      <KpiOwner kpi={data.kpi} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card title="Penjualan per bulan" bodyClassName="p-4">
-          <BarChart
-            title="Penjualan per bulan, tunai dan tempo"
-            stacked
-            format={rp}
-            series={[
-              { key: 'tunai', label: 'Tunai' },
-              { key: 'tempo', label: 'Tempo' },
-            ]}
-            data={data.penjualan.map((p) => ({ label: monthLabel(p.bulan, 'short'), tunai: p.tunai, tempo: p.tempo }))}
-          />
-        </Card>
-        <Card title="Arus kas per bulan" bodyClassName="p-4">
-          <BarChart
-            title="Pemasukan dan pengeluaran kas per bulan"
-            format={rp}
-            series={[
-              { key: 'masuk', label: 'Pemasukan' },
-              { key: 'keluar', label: 'Pengeluaran' },
-            ]}
-            data={data.kas.map((k) => ({ label: monthLabel(k.bulan, 'short'), masuk: k.masuk, keluar: k.keluar }))}
-          />
-        </Card>
-        <Card title="Umur piutang" bodyClassName="p-4">
-          <HBarList
-            format={rupiah}
-            items={[
-              { label: 'Belum jatuh tempo', value: data.aging.belum },
-              { label: 'Terlambat 1–30 hari', value: data.aging.d30 },
-              { label: 'Terlambat 31–60 hari', value: data.aging.d60 },
-              { label: 'Terlambat > 60 hari', value: data.aging.lebih },
-            ]}
-          />
-        </Card>
-        <Card title="Patung paling banyak terjual" bodyClassName="p-4">
-          {data.topPatung.length === 0 ? (
-            <p className="text-sm text-slate-500">Belum ada penjualan pada rentang ini.</p>
-          ) : (
-            <HBarList format={(v) => `${v} pcs`} items={data.topPatung.map((p) => ({ label: `${p.kode} · ${p.nama}`, value: p.qty }))} />
-          )}
-        </Card>
+        <GrafikPenjualan data={data.penjualan} />
+        <GrafikKas data={data.kas} />
+        <UmurPiutang aging={data.aging} />
+        <PatungTerlaris items={data.topPatung} />
       </div>
-
-      <Card title="Prioritas penagihan" actions={<span className="text-xs text-slate-500">Diurutkan dari piutang lewat jatuh tempo terbesar</span>}>
-        <TableWrap>
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Toko</th>
-                <th className="num">Lewat jatuh tempo</th>
-                <th className="num">Sisa piutang</th>
-                <th className="num">Terlambat maks.</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.topPiutang.map((r) => (
-                <tr key={r.toko.id}>
-                  <td>
-                    <Link to={`/piutang/${r.toko.id}`} className="font-medium text-brand-700 hover:underline">
-                      {r.toko.nama}
-                    </Link>
-                  </td>
-                  <td className={`num ${r.lewatJatuhTempo ? 'font-medium text-red-700' : 'text-slate-400'}`}>{r.lewatJatuhTempo ? rupiah(r.lewatJatuhTempo) : '–'}</td>
-                  <td className="num">{rupiah(r.sisa)}</td>
-                  <td className="num">{r.hariTerlambatMaks ? `${r.hariTerlambatMaks} hari` : '–'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableWrap>
-      </Card>
     </div>
   );
 }
+
+const RISK_LIMIT = 10;
 
 function RisikoAI() {
   const toast = useToast();
   const resource = useResource(() => Promise.all([api.ai.runs(), api.ai.summaries()]), []);
   const [selectedRun, setSelectedRun] = useState(null);
   const [busy, setBusy] = useState(null); // 'score' | 'summary'
+  const [riskPage, setRiskPage] = useState(1);
 
   async function hitung() {
     setBusy('score');
     try {
       const run = await toast.promise(api.ai.score(), { loading: 'Menghitung skor risiko…', success: (r) => `Skor risiko ${r.hasil.length} toko selesai dihitung.` });
       setSelectedRun(run.id);
+      setRiskPage(1);
       resource.reload();
     } catch {
       // ditampilkan oleh toast
@@ -157,12 +81,20 @@ function RisikoAI() {
           }
           const run = runs.find((r) => r.id === selectedRun) ?? runs[0];
           const summary = summaries.find((s) => s.runId === run.id);
+          const risk = paginate(run.hasil, riskPage, RISK_LIMIT);
           return (
             <div className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <label className="text-sm">
                   <span className="mb-1 block font-medium text-slate-700">Riwayat perhitungan</span>
-                  <Select value={run.id} onChange={(e) => setSelectedRun(e.target.value)} className="w-full sm:w-80">
+                  <Select
+                    value={run.id}
+                    onChange={(e) => {
+                      setSelectedRun(e.target.value);
+                      setRiskPage(1);
+                    }}
+                    className="w-full sm:w-80"
+                  >
                     {runs.map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.no} · {waktu(r.waktu)} · {r.oleh}
@@ -175,6 +107,7 @@ function RisikoAI() {
                 </p>
               </div>
 
+              <div className="overflow-hidden rounded-lg border border-slate-200">
               <TableWrap>
                 <table className="tbl">
                   <thead>
@@ -188,8 +121,8 @@ function RisikoAI() {
                     </tr>
                   </thead>
                   <tbody>
-                    {run.hasil.map((h) => (
-                      <tr key={h.tokoId}>
+                    {risk.rows.map((h) => (
+                      <tr key={h.tokoId} className="transition-colors hover:bg-slate-50/80">
                         <td>
                           <Link to={`/piutang/${h.tokoId}`} className="font-medium text-brand-700 hover:underline">
                             {h.toko}
@@ -211,6 +144,12 @@ function RisikoAI() {
                   </tbody>
                 </table>
               </TableWrap>
+              {risk.total > RISK_LIMIT && (
+                <div className="border-t border-slate-100 px-5 py-3">
+                  <Pagination page={risk.page} totalPages={risk.totalPages} total={risk.total} limit={RISK_LIMIT} onPageChange={setRiskPage} />
+                </div>
+              )}
+              </div>
 
               <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -260,12 +199,14 @@ export default function Analisis() {
             <Select value={rentang} onChange={(e) => setRentang(Number(e.target.value))} className="h-9 w-36 py-1">
               <option value={3}>3 bulan</option>
               <option value={6}>6 bulan</option>
+              <option value={12}>12 bulan</option>
             </Select>
           </label>
         }
       />
       <div className="space-y-6">
         <AsyncContent resource={resource}>{(data) => <Dasbor data={data} />}</AsyncContent>
+        <PrioritasPenagihan initialLimit={10} />
         <RisikoAI />
       </div>
     </>

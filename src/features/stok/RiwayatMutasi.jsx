@@ -13,7 +13,7 @@ import { FILTER_JENIS, TIPE_MUTASI } from './mutasiLabels';
 const jamFmt = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
 const DEFAULT_LIMIT = 20;
 
-function JenisBadge({ tipe }) {
+export function JenisBadge({ tipe }) {
   const meta = TIPE_MUTASI[tipe] ?? { label: tipe, icon: History, cls: 'bg-slate-100 text-slate-700 ring-slate-200' };
   const Icon = meta.icon;
   return (
