@@ -13,50 +13,57 @@ const byDue = (a, b) => (a.jatuhTempo ?? '9999').localeCompare(b.jatuhTempo ?? '
  * Catat pembayaran piutang.
  * - `tokoList` (opsional): daftar { id, nama, sisa } untuk memilih toko langsung dari halaman Piutang.
  * - `tokoId`: toko awal. `notaId`: nota awal (mis. dari halaman detail).
- * Nota terbuka dimuat dari buku piutang toko; default nota dengan jatuh tempo paling awal.
+ * Jika belum ada pilihan, tampilkan nota dengan jatuh tempo paling awal.
  */
 export function BayarModal({ tokoList, tokoId: initialTokoId = '', notaId: initialNotaId = '', onClose, onSaved }) {
   const toast = useToast();
   const today = todayISO();
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [tokoId, setTokoId] = useState(initialTokoId);
-  const [pilihanNota, setPilihanNota] = useState({ tokoId: initialTokoId, id: initialNotaId });
+  const [pilihanNotaId, setPilihanNotaId] = useState(initialNotaId);
   const [form, setForm] = useState({ jumlah: '', tanggal: today, metode: '', catatan: '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const ledger = useResource(() => (tokoId ? api.piutang.ledger(tokoId) : Promise.resolve(null)), [tokoId]);
 
-  const ready = !ledger.loading && ledger.data && ledger.data.toko.id === tokoId;
+  const ready = !ledger.loading && !ledger.error && ledger.data?.toko.id === tokoId;
   const notaList = ready ? [...ledger.data.notaTerbuka].sort(byDue) : [];
-  const nota = notaList.find((n) => n.id === pilihanNota.id && pilihanNota.tokoId === tokoId) ?? notaList[0] ?? null;
-  // Jumlah kosong = bayar penuh sisa nota terpilih (ditampilkan sebagai placeholder & nilai awal).
+  const nota = pilihanNotaId ? notaList.find((n) => n.id === pilihanNotaId) : notaList[0];
+  const notaTidakTersedia = ready && Boolean(pilihanNotaId) && !nota;
+  // Jumlah kosong saat memilih nota berarti bayar penuh.
   const jumlah = form.jumlah === '' && nota ? String(nota.sisa) : form.jumlah;
+  const jumlahValid = Boolean(nota && isIntInRange(jumlah, 1, nota.sisa));
 
   const close = () => {
     if (!saving) onClose();
   };
   const gantiToko = (id) => {
     setTokoId(id);
-    setPilihanNota({ tokoId: id, id: '' });
+    setPilihanNotaId('');
     setForm((f) => ({ ...f, jumlah: '' }));
     setErrors({});
     setRequestId(crypto.randomUUID());
   };
   const gantiNota = (id) => {
-    setPilihanNota({ tokoId, id });
+    setPilihanNotaId(id);
     setForm((f) => ({ ...f, jumlah: '' }));
     setErrors({});
     setRequestId(crypto.randomUUID());
   };
+
+  function ubahJumlah(value) {
+    setForm((f) => ({ ...f, jumlah: value }));
+    setErrors((e) => ({ ...e, jumlah: undefined }));
+  }
 
   async function onSubmit(event) {
     event.preventDefault();
     if (saving) return;
     const nextErrors = {};
     if (!tokoId) nextErrors.toko = 'Pilih toko.';
-    else if (!nota) nextErrors.nota = 'Toko ini tidak punya nota yang belum lunas.';
+    else if (!nota) nextErrors.nota = 'Pilih nota yang tersedia.';
     if (nota) {
-      if (!isIntInRange(jumlah, 1, nota.sisa)) nextErrors.jumlah = `Isi Rp1 sampai ${rupiah(nota.sisa)}.`;
+      if (!jumlahValid) nextErrors.jumlah = `Isi Rp1 sampai ${rupiah(nota.sisa)}.`;
       if (!isValidISODate(form.tanggal)) nextErrors.tanggal = 'Isi tanggal pembayaran yang valid.';
       else if (form.tanggal < nota.tanggal || form.tanggal > today) nextErrors.tanggal = 'Tanggal harus antara tanggal nota dan hari ini.';
     }
@@ -72,15 +79,25 @@ export function BayarModal({ tokoList, tokoId: initialTokoId = '', notaId: initi
       });
       onSaved();
     } catch (error) {
-      const fields = error.details?.fields ?? [];
-      const amountError = fields.find((field) => field.field === 'amount');
-      if (amountError) setErrors({ jumlah: amountError.message });
+      const code = error.details?.code;
+      if (['PAYMENT_EXCEEDS_OUTSTANDING', 'INVALID_STATUS_TRANSITION', 'NOT_FOUND'].includes(code)) {
+        // Ikat ulang ke nota yang dikirim, termasuk saat formulir memakai pilihan bawaan.
+        setPilihanNotaId(nota.id);
+        if (code === 'PAYMENT_EXCEEDS_OUTSTANDING') {
+          setForm((f) => ({ ...f, jumlah }));
+          setErrors({ jumlah: 'Sisa tagihan berubah. Sesuaikan jumlah pembayaran.' });
+        }
+        ledger.reload();
+      } else {
+        const amountError = error.details?.fields?.find((field) => field.field === 'amount');
+        if (amountError) setErrors({ jumlah: amountError.message });
+      }
     } finally {
       setSaving(false);
     }
   }
 
-  const sisaSetelah = nota && isIntInRange(jumlah, 1, nota.sisa) ? nota.sisa - Number(jumlah) : null;
+  const sisaSetelah = jumlahValid ? nota.sisa - Number(jumlah) : null;
   const namaToko = ready ? ledger.data.toko.nama : tokoList?.find((t) => t.id === tokoId)?.nama;
 
   return (
@@ -94,7 +111,7 @@ export function BayarModal({ tokoList, tokoId: initialTokoId = '', notaId: initi
           <Button variant="secondary" onClick={close} disabled={saving}>
             Batal
           </Button>
-          <Button type="submit" form="bayar-form" loading={saving} disabled={!nota}>
+          <Button type="submit" form="bayar-form" loading={saving} disabled={!nota || Boolean(errors.jumlah && !jumlahValid)}>
             Simpan pembayaran
           </Button>
         </>
@@ -103,7 +120,7 @@ export function BayarModal({ tokoList, tokoId: initialTokoId = '', notaId: initi
       <form id="bayar-form" onSubmit={onSubmit} noValidate className="space-y-4">
         {tokoList && (
           <Field label="Toko" htmlFor="p-toko" error={errors.toko} required>
-            <Select id="p-toko" value={tokoId} onChange={(e) => gantiToko(e.target.value)} {...invalidProps('p-toko', errors.toko)}>
+            <Select id="p-toko" value={tokoId} disabled={saving} onChange={(e) => gantiToko(e.target.value)} {...invalidProps('p-toko', errors.toko)}>
               <option value="">Pilih toko…</option>
               {tokoList.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -117,23 +134,37 @@ export function BayarModal({ tokoList, tokoId: initialTokoId = '', notaId: initi
         {tokoId && !ready && !ledger.error && <Loading label="Memuat nota…" />}
         {ledger.error && <p className="text-sm text-red-700">Gagal memuat nota toko. Tutup lalu coba lagi.</p>}
 
-        {ready && notaList.length === 0 && (
+        {notaTidakTersedia && (
+          <p role="status" className="rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+            Nota yang dipilih sudah lunas atau tidak tersedia. {notaList.length > 0 ? 'Pilih nota lain.' : 'Toko ini tidak punya nota terbuka.'}
+          </p>
+        )}
+        {ready && !notaTidakTersedia && notaList.length === 0 && (
           <p className="rounded-lg bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">Semua nota toko ini sudah lunas.</p>
+        )}
+
+        {notaList.length > 0 && (
+          <Field label="Nota" htmlFor="p-nota" error={errors.nota} required>
+            <Select
+              id="p-nota"
+              value={nota?.id ?? ''}
+              onChange={(e) => gantiNota(e.target.value)}
+              disabled={saving || (notaList.length === 1 && Boolean(nota))}
+              {...invalidProps('p-nota', errors.nota)}
+            >
+              {!nota && <option value="" disabled>Pilih nota…</option>}
+              {notaList.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.no} · sisa {rupiah(n.sisa)}
+                  {n.jatuhTempo ? ` · jatuh tempo ${tanggal(n.jatuhTempo)}` : ''}
+                </option>
+              ))}
+            </Select>
+          </Field>
         )}
 
         {nota && (
           <>
-            <Field label="Nota" htmlFor="p-nota" error={errors.nota} required>
-              <Select id="p-nota" value={nota.id} onChange={(e) => gantiNota(e.target.value)} disabled={notaList.length === 1}>
-                {notaList.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.no} · sisa {rupiah(n.sisa)}
-                    {n.jatuhTempo ? ` · jatuh tempo ${tanggal(n.jatuhTempo)}` : ''}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-
             <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 text-sm">
               <div className="bg-slate-50 px-3 py-2">
                 <dt className="text-xs text-slate-500">Total nota</dt>
@@ -153,9 +184,9 @@ export function BayarModal({ tokoList, tokoId: initialTokoId = '', notaId: initi
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Jumlah dibayar (Rp)" htmlFor="p-jumlah" error={errors.jumlah} required>
-                <Input id="p-jumlah" type="number" inputMode="numeric" min={1} max={nota.sisa} value={jumlah} onChange={(e) => setForm({ ...form, jumlah: e.target.value })} {...invalidProps('p-jumlah', errors.jumlah)} />
+                <Input id="p-jumlah" type="number" inputMode="numeric" min={1} max={nota.sisa} value={jumlah} disabled={saving} onChange={(e) => ubahJumlah(e.target.value)} {...invalidProps('p-jumlah', errors.jumlah)} />
                 {Number(jumlah) !== nota.sisa && (
-                  <button type="button" onClick={() => setForm({ ...form, jumlah: String(nota.sisa) })} className="mt-1 text-xs font-medium text-brand-700 hover:underline">
+                  <button type="button" disabled={saving} onClick={() => ubahJumlah(String(nota.sisa))} className="mt-1 text-xs font-medium text-brand-700 hover:underline">
                     Bayar lunas ({rupiah(nota.sisa)})
                   </button>
                 )}
