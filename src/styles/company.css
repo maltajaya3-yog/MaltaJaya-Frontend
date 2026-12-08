@@ -1,0 +1,331 @@
+/* Gaya khusus situs perusahaan (halaman "/"). Token warna & font ada di src/index.css (@theme). */
+
+.site {
+  background-color: var(--color-alabaster);
+  color: var(--color-ink);
+  font-feature-settings: "ss01", "cv11";
+}
+
+.site ::selection {
+  background: rgb(212 163 34 / 0.28);
+}
+
+/* Judul editorial: serif dengan optical size besar, tracking rapat. */
+.display {
+  font-family: var(--font-serif);
+  font-variation-settings: "opsz" 72;
+  font-weight: 380;
+  letter-spacing: -0.022em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.display em {
+  font-style: italic;
+  font-weight: 340;
+  /* Gradasi emas tua: tetap >= 3:1 di atas alabaster untuk teks besar. */
+  background-image: linear-gradient(100deg, #7a560c 0%, #9a6f12 55%, #8a6310 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-right: 0.06em;
+}
+.display-dark em,
+.gold-text {
+  background-image: linear-gradient(100deg, #c9a046 0%, #f1da76 55%, #d9b450 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ── Sistem gradasi (mengikuti Logo Guideline: teal gelap + emas) ── */
+.gold-fill {
+  background-image: linear-gradient(100deg, #b88d35 0%, #d9b450 38%, #f1da76 62%, #d9b450 82%, #b88d35 100%);
+  background-size: 220% 100%;
+  background-position: 0% 0;
+  transition: background-position 700ms var(--ease-out-quint);
+}
+.gold-fill:hover {
+  background-position: 100% 0;
+}
+.gold-rule {
+  background-image: linear-gradient(90deg, transparent, #b88d35 15%, #f1da76 50%, #b88d35 85%, transparent);
+}
+.night-mesh {
+  background-color: #0f2227;
+  background-image:
+    radial-gradient(55% 45% at 0% 0%, rgb(217 180 80 / 0.16), transparent 65%),
+    radial-gradient(45% 55% at 100% 100%, rgb(62 120 122 / 0.32), transparent 65%),
+    linear-gradient(180deg, #132a30 0%, #0f2227 100%);
+}
+.gold-mesh {
+  background-color: #0f2227;
+  background-image:
+    radial-gradient(40% 70% at 92% 8%, rgb(241 218 118 / 0.42), transparent 62%),
+    radial-gradient(38% 60% at 70% 100%, rgb(184 141 53 / 0.38), transparent 64%),
+    radial-gradient(50% 70% at 0% 50%, rgb(39 84 90 / 0.65), transparent 70%),
+    linear-gradient(120deg, #0f2227 0%, #15313a 100%);
+}
+/* Cahaya lembut di belakang elemen (hero). */
+.aura {
+  background:
+    radial-gradient(closest-side, rgb(241 218 118 / 0.55), rgb(217 180 80 / 0.18) 55%, transparent),
+    radial-gradient(closest-side at 70% 70%, rgb(62 120 122 / 0.16), transparent);
+  filter: blur(40px);
+}
+.hero-wash {
+  background-image:
+    radial-gradient(60% 55% at 85% 0%, rgb(241 218 118 / 0.28), transparent 70%),
+    radial-gradient(45% 45% at 0% 30%, rgb(62 120 122 / 0.08), transparent 70%);
+}
+
+.prose-site {
+  text-wrap: pretty;
+}
+
+
+/* Plat pengganti foto: gradasi cahaya lampu sorot + butiran halus. */
+.plate {
+  background-color: #d9cfbf;
+  background-image:
+    radial-gradient(70% 55% at 50% 18%, rgb(255 250 240 / 0.75), transparent 70%),
+    radial-gradient(90% 70% at 50% 110%, rgb(60 45 30 / 0.35), transparent 70%),
+    linear-gradient(180deg, #e7dfd1 0%, #cdbfa9 100%);
+}
+.plate-dark {
+  background-color: #17323a;
+  background-image:
+    radial-gradient(60% 50% at 50% 18%, rgb(241 218 118 / 0.22), transparent 70%),
+    linear-gradient(180deg, #1b3a43 0%, #0f2227 100%);
+}
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.22;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.24 0 0 0 0 0.17 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Motif batik sederhana untuk contoh warna "Batik tulis". */
+.swatch-batik {
+  background-color: #6b3f1f;
+  background-image:
+    radial-gradient(circle at 25% 25%, #d9b77a 0 14%, transparent 15%),
+    radial-gradient(circle at 75% 75%, #d9b77a 0 14%, transparent 15%),
+    radial-gradient(circle at 75% 25%, #2b1a0e 0 9%, transparent 10%),
+    radial-gradient(circle at 25% 75%, #2b1a0e 0 9%, transparent 10%);
+  background-size: 12px 12px;
+}
+
+/* Muncul saat masuk layar. Konten tetap terlihat bila gerak dikurangi. */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+    transition:
+      opacity 900ms var(--ease-out-quint),
+      transform 900ms var(--ease-out-quint);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  .reveal[data-in] {
+    opacity: 1;
+    transform: none;
+  }
+
+  .plate-zoom {
+    transition: transform 1400ms var(--ease-out-quint);
+  }
+  .group:hover .plate-zoom {
+    transform: scale(1.035);
+  }
+}
+
+/* Tombol: tekan sedikit mengecil agar terasa responsif. */
+.btn-press {
+  transition:
+    transform 160ms var(--ease-out-quint),
+    background-color 200ms ease,
+    color 200ms ease,
+    border-color 200ms ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn-press:active {
+    transform: scale(0.97);
+  }
+}
+
+.link-underline {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 400ms var(--ease-out-quint);
+}
+.link-underline:hover,
+.link-underline:focus-visible {
+  background-size: 100% 1px;
+}
+
+/* Akordeon FAQ (details/summary native). */
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary {
+  list-style: none;
+}
+.faq-icon {
+  transition: transform 300ms var(--ease-out-quint);
+}
+.faq[open] .faq-icon {
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .faq::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 400ms var(--ease-out-quint),
+      content-visibility 400ms allow-discrete;
+  }
+  .faq[open]::details-content {
+    block-size: auto;
+  }
+  .faq {
+    interpolate-size: allow-keywords;
+  }
+}
+
+/* Panel tab audiens: masuk lembut saat berganti. */
+@media (prefers-reduced-motion: no-preference) {
+  .tab-panel-enter {
+    animation: tab-in 520ms var(--ease-out-quint) both;
+  }
+  .tab-indicator {
+    transition:
+      transform 420ms var(--ease-out-quint),
+      width 420ms var(--ease-out-quint);
+  }
+}
+@keyframes tab-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Widget chat publik */
+.chat-panel {
+  transform-origin: bottom right;
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.97);
+  transition:
+    opacity 200ms var(--ease-out-quint),
+    transform 260ms var(--ease-out-quint);
+}
+.chat-panel[data-open] {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-panel {
+    transform: none;
+    transition: opacity 120ms linear;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-msg-in {
+    animation: tab-in 360ms var(--ease-out-quint) both;
+  }
+  .typing-dot {
+    animation: typing 1.2s ease-in-out infinite;
+  }
+  .typing-dot:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .typing-dot:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+@keyframes typing {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+/* Navigasi melayang: transisi bentuk dari bar penuh ke pil. */
+.nav-shell {
+  transition:
+    max-width 700ms var(--ease-out-quint),
+    height 500ms var(--ease-out-quint),
+    margin-top 500ms var(--ease-out-quint),
+    padding 500ms var(--ease-out-quint),
+    border-radius 700ms var(--ease-out-quint),
+    background-color 400ms ease,
+    border-color 400ms ease,
+    box-shadow 500ms ease;
+}
+.nav-logo {
+  transition: height 500ms var(--ease-out-quint);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-shell,
+  .nav-logo {
+    transition: none;
+  }
+}
+
+/* Bayangan hangat: rona perunggu + sedikit teal, bukan hitam. */
+.shadow-warm {
+  box-shadow:
+    0 1px 2px rgb(122 86 12 / 0.06),
+    0 10px 28px -14px rgb(122 86 12 / 0.2),
+    0 28px 56px -34px rgb(15 34 39 / 0.14);
+  transition:
+    box-shadow 500ms var(--ease-out-quint),
+    transform 500ms var(--ease-out-quint);
+}
+.shadow-warm:hover {
+  box-shadow:
+    0 1px 2px rgb(122 86 12 / 0.07),
+    0 16px 36px -14px rgb(122 86 12 / 0.26),
+    0 38px 70px -36px rgb(15 34 39 / 0.18);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shadow-warm:hover {
+    transform: translateY(-3px);
+  }
+}
+.shadow-float {
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.6) inset,
+    0 2px 6px rgb(122 86 12 / 0.06),
+    0 22px 50px -24px rgb(122 86 12 / 0.28),
+    0 30px 70px -40px rgb(15 34 39 / 0.25);
+}
+
+/* Tombol chat melayang: tanpa garis sorot, bayangan berganti sesuai latar di bawahnya. */
+.launcher-shadow {
+  box-shadow:
+    0 2px 6px rgb(15 34 39 / 0.14),
+    0 18px 40px -16px rgb(15 34 39 / 0.45);
+  transition:
+    box-shadow 400ms var(--ease-out-quint),
+    background-color 200ms ease;
+}
+.launcher-shadow[data-on-dark] {
+  box-shadow:
+    0 4px 14px rgb(241 218 118 / 0.12),
+    0 18px 44px -12px rgb(217 180 80 / 0.35);
+}
