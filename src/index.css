@@ -17,6 +17,31 @@
 
   /* Latar aplikasi: abu kebiruan lembut */
   --color-canvas: #eef2f8;
+
+  /* Situs perusahaan: mengikuti Logo Guideline (teal gelap + gradasi emas) */
+  --font-serif: "Newsreader Variable", ui-serif, Georgia, "Times New Roman", serif;
+  --color-alabaster: #f4efe6;
+  --color-paper: #fbf8f2;
+  --color-ink: #0f2227;
+  --color-ink-soft: #3f4b4c;
+  --color-stone: #5c6766;
+  --color-line: #e2dbcd;
+  --color-bronze: #8a6310;
+  --color-gold: #d9b450;
+  --color-gold-deep: #b88d35;
+  --color-gold-soft: #f1da76;
+  --color-night: #0f2227;
+  --color-night-2: #163039;
+  --color-night-line: #24414a;
+  --color-mist: #b9c4c2;
+  --color-whatsapp: #17643f;
+  /* Skala sudut situs perusahaan: tidak ada pil, tidak ada sudut 90°. */
+  --radius-chip: 8px;
+  --radius-ctl: 14px;
+  --radius-shell: 18px;
+  --radius-card: 24px;
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 @layer base {

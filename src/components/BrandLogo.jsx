@@ -2,21 +2,19 @@ import { Link } from 'react-router-dom';
 import { cx } from '../lib/cx';
 
 const LOGO = {
-  navy: '/brand/logo-navy.png',
-  gold: '/brand/logo-gold.png',
-  black: '/brand/logo-black.png',
-  white: '/brand/logo-white.png',
+  ink: '/brand/maltajaya-logo-ink-1000.webp',
+  gold: '/brand/maltajaya-logo-1000.webp',
 };
 
 /**
- * Logo resmi Maltajaya (wordmark "Maltajaya" sesuai Logo Guideline).
- * variant: navy (bawaan, serasi dengan tema aplikasi), gold (warna asli guideline), black (latar terang satu warna), white (latar gelap satu warna).
+ * Logo resmi Maltajaya (wordmark "Maltajaya" sesuai Logo Guideline, aset dari situs perusahaan).
+ * variant: ink (bawaan, hitam untuk latar terang) atau gold (gradasi emas).
  */
-export function BrandWordmark({ variant = 'navy', className }) {
-  return <img src={LOGO[variant] ?? LOGO.navy} alt="Maltajaya" width={1200} height={260} className={cx('h-8 w-auto select-none', className)} draggable={false} />;
+export function BrandWordmark({ variant = 'ink', className }) {
+  return <img src={LOGO[variant] ?? LOGO.ink} alt="Maltajaya" width={1000} height={217} className={cx('h-8 w-auto select-none', className)} draggable={false} />;
 }
 
-/** Logo yang bisa diklik ke halaman depan. Dipakai di halaman depan dan login. */
+/** Logo yang bisa diklik. Dipakai di halaman sistem (/sistem) dan login. */
 export default function BrandLogo({ to = '/', variant, className }) {
   return (
     <Link to={to} className={cx('inline-flex items-center', className)} aria-label="Maltajaya, ke halaman depan">

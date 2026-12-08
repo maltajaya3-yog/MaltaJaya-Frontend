@@ -169,7 +169,7 @@ export default function Landing() {
 
       <header className="sticky top-0 z-30 border-b border-white/60 bg-white/70 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <BrandLogo />
+          <BrandLogo to="/sistem" />
           <nav aria-label="Navigasi halaman" className="hidden items-center gap-8 text-sm text-slate-600 md:flex">
             <a href="#latar" className="hover:text-slate-900">Latar belakang</a>
             <a href="#alur" className="hover:text-slate-900">Alur kerja</a>
@@ -405,6 +405,7 @@ export default function Landing() {
           </div>
         </div>
       </footer>
+
     </div>
   );
 }
