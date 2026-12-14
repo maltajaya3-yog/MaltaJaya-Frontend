@@ -5,10 +5,21 @@ Prototype antarmuka **Sistem Manajemen Operasional dan Administrasi Internal Mal
 
 > Repositori ini berisi data contoh sintetis. Tabel di bawah menunjukkan modul yang terhubung ke backend dan modul yang memakai data simulasi di browser.
 
+## Mulai Review Fullstack
+
+Baseline perapian adalah Frontend `eaebb18` dan Backend `15fdbf8`. Pakai pasangan commit pada kedua PR review atau versi `main` yang mencakup keduanya.
+
+1. Siapkan **Node.js 22.12+**, npm, dan Docker. Ikuti setup database uji di [repo Backend](https://github.com/maltajaya3-yog/MaltaJaya-Backend) untuk migrasi sampai `008` dan seed empat akun.
+2. Salin `.env.example` ke `.env.local`, lalu pastikan `VITE_API_BASE_URL` mengarah ke Backend. Misalnya `http://localhost:5000/api/v1`.
+3. Jalankan `npm ci` dan `npm run dev`. Buka [halaman login](http://localhost:5173/login) dan gunakan akun yang dibuat oleh seed Backend.
+4. Ikuti [Panduan Review Fullstack](https://github.com/maltajaya3-yog/MaltaJaya-Backend/blob/main/docs/review-fullstack.md) untuk alur, hasil yang diharapkan, dan cakupan uji.
+
+Kop nota memakai detail sintetis secara bawaan. Variabel `VITE_INVOICE_CONTACT`, `VITE_INVOICE_BANK`, dan `VITE_INVOICE_ADDRESS` bersifat publik sehingga nilainya harus layak ditampilkan kepada pengguna.
+
 ## Menjalankan
 
 ```bash
-npm install
+npm ci
 npm run dev        # http://localhost:5173
 npm run build      # build produksi ke dist/
 npm run preview    # menjalankan hasil build (dengan header CSP)
@@ -25,11 +36,11 @@ Semua ID data (juga di URL seperti `/nota/:id`) berupa UUID acak, bukan angka be
 | Login / logout | Backend (`src/services/modules/auth.js`) |
 | Kelola akun (Owner & Manajer) | Backend (`src/services/modules/akun.js`) |
 | Patung & stok, foto produk, riwayat mutasi | Backend (`src/services/modules/stok.js`) |
-| Nota, batch Produksi, inspeksi QC dan rework | Backend Express dan PostgreSQL |
+| Nota, kebutuhan dan batch Produksi, inspeksi QC dan rework | Backend Express dan PostgreSQL |
 | Daftar piutang, buku piutang, dan pembayaran per nota | Backend Express dan PostgreSQL |
 | Kas bulanan dan transaksi manual | Backend Express dan PostgreSQL |
-| Absensi harian, draf payroll, dan pencatatan pembayarannya | Backend Express dan PostgreSQL |
-| Kebutuhan produksi, simulasi penghitungan payroll, analisis | Simulasi di browser (`src/services/api.js`) |
+| Master Karyawan, absensi harian, draf payroll, dan pencatatan pembayarannya | Backend Express dan PostgreSQL |
+| Dasbor Analisis, Risiko AI, dan tab Simulasi Payroll | Simulasi di browser (`src/services/api.js`) |
 
 ## Struktur kode
 
