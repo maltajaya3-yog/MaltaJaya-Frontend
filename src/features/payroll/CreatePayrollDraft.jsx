@@ -38,7 +38,7 @@ export function CreatePayrollDraft({ onClose, onSaved }) {
       description="Pilih awal periode 14 hari yang sudah berakhir."
       footer={
         <>
-          <Button variant="secondary" onClick={close} disabled={saving}>Batal</Button>
+          <Button variant="secondary" data-cancel onClick={close} disabled={saving}>Batal</Button>
           <Button type="submit" form="payroll-draft-form" loading={saving} disabled={!end || start > maxStart}>Buat draf</Button>
         </>
       }

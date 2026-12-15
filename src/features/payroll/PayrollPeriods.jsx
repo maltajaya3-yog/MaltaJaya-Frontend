@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { useResource } from '../../hooks/useResource';
 import { angka, rupiah, tanggal } from '../../lib/format';
 import { isIntInRange } from '../../lib/validate';
@@ -77,7 +78,7 @@ function BonModal({ periodId, item, onClose, onSaved }) {
       description={`${item.full_name} · ${item.employee_code}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>Batal</Button>
+          <Button variant="secondary" data-cancel onClick={onClose} disabled={saving}>Batal</Button>
           <Button type="submit" form="bon-form" loading={saving}>Simpan bon</Button>
         </>
       }
@@ -121,7 +122,7 @@ function ConfirmPeriodPayment({ period, onClose, onSaved }) {
       description={period.period_name}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>Batal</Button>
+          <Button variant="secondary" data-cancel onClick={onClose} disabled={saving}>Batal</Button>
           <Button onClick={confirm} loading={saving}>Catat pembayaran</Button>
         </>
       }
@@ -139,10 +140,19 @@ function PeriodDetails({ id, canPay }) {
   const [confirming, setConfirming] = useState(null);
   const [bon, setBon] = useState(null);
   const [recalculating, setRecalculating] = useState(false);
+  const confirm = useConfirm();
   const visible = resource.loading || resource.error ? { ...resource, data: null } : resource;
 
   async function recalculate() {
     if (recalculating) return;
+    const ok = await confirm({
+      tone: 'warning',
+      title: 'Hitung ulang draf payroll?',
+      message: 'Semua slip di draf ini akan dihitung ulang dari data absensi terbaru. Angka gaji yang tampil sekarang bisa berubah.',
+      note: 'Bon yang sudah diisi tetap dipakai.',
+      confirmLabel: 'Hitung ulang',
+    });
+    if (!ok) return;
     setRecalculating(true);
     try {
       await toast.promise(api.payrollPeriods.recalculateDraft(id), {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeftRight, Pencil, Plus } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { useResource } from '../../hooks/useResource';
 import { rupiah } from '../../lib/format';
 import { cleanText, isIntInRange } from '../../lib/validate';
@@ -66,7 +67,7 @@ function PindahJenisModal({ karyawan, onClose, onSaved }) {
       description={`${karyawan.nama} (${karyawan.kode}): ${JENIS_KARYAWAN[karyawan.jenis]} → ${JENIS_KARYAWAN[tujuan]}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button variant="secondary" data-cancel onClick={onClose} disabled={saving}>
             Batal
           </Button>
           <Button type="submit" form="pindah-jenis-form" loading={saving}>
@@ -163,7 +164,7 @@ function KaryawanForm({ karyawan, onClose, onSaved }) {
       description="Perajin borongan muncul di form batch produksi; karyawan harian muncul di absensi dan payroll."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button variant="secondary" data-cancel onClick={onClose} disabled={saving}>
             Batal
           </Button>
           <Button type="submit" form="karyawan-form" loading={saving}>
@@ -228,10 +229,21 @@ export function Employees() {
   const [query, setQuery] = useState('');
   const [modal, setModal] = useState(null);
   const [toggling, setToggling] = useState(null);
+  const confirm = useConfirm();
   const [pindah, setPindah] = useState(null);
   const list = useResource(() => api.karyawan.list({ jenis, status, cari: query }), [jenis, status, query]);
 
   async function toggleAktif(k) {
+    if (
+      k.aktif &&
+      !(await confirm({
+        tone: 'warning',
+        title: `Nonaktifkan ${k.nama}?`,
+        message: 'Karyawan nonaktif tidak muncul di absensi dan tidak ikut dihitung di draf payroll berikutnya. Riwayat lamanya tetap tersimpan.',
+        confirmLabel: 'Nonaktifkan',
+      }))
+    )
+      return;
     setToggling(k.id);
     try {
       await toast.promise(api.karyawan.update(k.id, { aktif: !k.aktif }), {

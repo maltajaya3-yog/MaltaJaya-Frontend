@@ -1,46 +1,107 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: "Inter Tight Variable", "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 
-  /* Warna utama: navy, mengikuti referensi desain */
-  --color-brand-50: #eef3fc;
-  --color-brand-100: #dce6f8;
-  --color-brand-200: #bfd0f1;
-  --color-brand-300: #93afe5;
-  --color-brand-400: #6286d6;
-  --color-brand-500: #3f64c4;
-  --color-brand-600: #2d4ea8;
-  --color-brand-700: #223f8f;
-  --color-brand-800: #1d3474;
-  --color-brand-900: #1b2d5e;
+  /*
+   * Sistem internal memakai bahasa visual yang sama dengan situs perusahaan.
+   * "brand" = tinta cemara (teal gelap) Maltajaya, menggantikan navy lama.
+   * "slate" dipetakan ulang ke netral hangat (kertas tulang -> tinta), jadi seluruh
+   * halaman internal yang memakai kelas slate-* otomatis ikut bernada hangat.
+   */
+  --color-brand-50: #eef2f0;
+  --color-brand-100: #dde6e3;
+  --color-brand-200: #bccdc9;
+  --color-brand-300: #8eaba6;
+  --color-brand-400: #5d837e;
+  --color-brand-500: #3b625e;
+  --color-brand-600: #254a4b;
+  --color-brand-700: #163038;
+  --color-brand-800: #0f2227;
+  --color-brand-900: #0a181b;
 
-  /* Latar aplikasi: abu kebiruan lembut */
-  --color-canvas: #eef2f8;
+  --color-slate-50: #faf7f1;
+  --color-slate-100: #f1ebe1;
+  --color-slate-200: #e3dbcd;
+  --color-slate-300: #cdc3b2;
+  --color-slate-400: #9c958a;
+  --color-slate-500: #5f6662;
+  --color-slate-600: #4a5352;
+  --color-slate-700: #354446;
+  --color-slate-800: #22353a;
+  --color-slate-900: #0f2227;
+  --color-slate-950: #0a181b;
 
-  /* Situs perusahaan: mengikuti Logo Guideline (teal gelap + gradasi emas) */
+  /* Latar aplikasi: kertas tulang, sama seperti situs perusahaan */
+  --color-canvas: #f4efe6;
+
+  /* Situs perusahaan: kertas hangat, tinta cemara gelap, aksen kuningan padat (tanpa teks gradasi) */
   --font-serif: "Newsreader Variable", ui-serif, Georgia, "Times New Roman", serif;
   --color-alabaster: #f4efe6;
-  --color-paper: #fbf8f2;
+  --color-paper: #faf7f1;
+  --color-parchment: #ebe3d5;
   --color-ink: #0f2227;
-  --color-ink-soft: #3f4b4c;
-  --color-stone: #5c6766;
-  --color-line: #e2dbcd;
-  --color-bronze: #8a6310;
-  --color-gold: #d9b450;
-  --color-gold-deep: #b88d35;
-  --color-gold-soft: #f1da76;
+  --color-ink-soft: #354446;
+  --color-stone: #576362;
+  --color-line: #dad1c1;
+  --color-bronze: #7d590d;
+  --color-gold: #cfa649;
+  --color-gold-deep: #9e761e;
+  --color-gold-soft: #e6c978;
   --color-night: #0f2227;
-  --color-night-2: #163039;
-  --color-night-line: #24414a;
-  --color-mist: #b9c4c2;
+  --color-night-2: #163038;
+  --color-night-line: #25424b;
+  --color-mist: #c3cecc;
+  --color-card: #fffdf9;
+
+  /* Warna status ikut palet situs: merah bata, hijau lumut, oker, dan biru batu. */
+  --color-red-50: #f8ece7;
+  --color-red-100: #f1d9d0;
+  --color-red-200: #e5b8a8;
+  --color-red-300: #d4917b;
+  --color-red-400: #c06c52;
+  --color-red-500: #ab5238;
+  --color-red-600: #974330;
+  --color-red-700: #7d3727;
+  --color-red-800: #642d21;
+  --color-red-900: #4c231a;
+  --color-emerald-50: #eef3ec;
+  --color-emerald-100: #dde8da;
+  --color-emerald-200: #bfd3ba;
+  --color-emerald-300: #98b891;
+  --color-emerald-400: #6f9a68;
+  --color-emerald-500: #557f4f;
+  --color-emerald-600: #456a41;
+  --color-emerald-700: #385637;
+  --color-emerald-800: #2d452d;
+  --color-emerald-900: #233623;
+  --color-amber-50: #faf3e3;
+  --color-amber-100: #f3e5c3;
+  --color-amber-200: #e8d097;
+  --color-amber-300: #dbb766;
+  --color-amber-400: #cfa649;
+  --color-amber-500: #b88d35;
+  --color-amber-600: #9e761e;
+  --color-amber-700: #7d590d;
+  --color-amber-800: #634610;
+  --color-amber-900: #4b3610;
+  --color-sky-50: #edf2f3;
+  --color-sky-100: #dbe5e7;
+  --color-sky-200: #b9cbcf;
+  --color-sky-300: #8fabb1;
+  --color-sky-400: #64888f;
+  --color-sky-500: #4a6e76;
+  --color-sky-600: #3b5a61;
+  --color-sky-700: #304a50;
+  --color-sky-800: #263b40;
+  --color-sky-900: #1d2e32;
   --color-whatsapp: #17643f;
-  /* Skala sudut situs perusahaan: tidak ada pil, tidak ada sudut 90°. */
-  --radius-chip: 8px;
-  --radius-ctl: 14px;
-  --radius-shell: 18px;
-  --radius-card: 24px;
-  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Skala sudut arsitektural studio: tegas dan proporsional (6px - 14px). */
+  --radius-chip: 6px;
+  --radius-ctl: 10px;
+  --radius-shell: 14px;
+  --radius-card: 14px;
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
@@ -55,6 +116,11 @@
   }
   body {
     @apply bg-canvas text-slate-900 antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection {
+    background: rgb(207 166 73 / 0.28);
+    color: var(--color-ink);
   }
   input[type="number"]::-webkit-inner-spin-button,
   input[type="number"]::-webkit-outer-spin-button {
@@ -76,11 +142,12 @@
       radial-gradient(36rem 30rem at 0% 30%, rgb(220 230 248 / 0.7), transparent 70%);
   }
   .card {
-    @apply rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04)];
+    @apply rounded-card border border-ink/10 bg-card;
   }
   .input {
-    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400;
-    @apply focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none;
+    @apply block w-full rounded-ctl border border-slate-300 bg-[#fffdf9] px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400;
+    @apply transition-[border-color,box-shadow] duration-200;
+    @apply hover:border-slate-400 focus:border-ink focus:ring-3 focus:ring-gold/25 focus:outline-none;
     @apply disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500;
   }
   .input[aria-invalid="true"] {
@@ -90,13 +157,13 @@
     @apply w-full text-sm;
   }
   .tbl th {
-    @apply border-b border-slate-200 bg-slate-50/80 px-3 py-2.5 text-left text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase;
+    @apply border-b border-slate-200 bg-slate-100/60 px-3 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-slate-600;
   }
   .tbl td {
     @apply border-b border-slate-100 px-3 py-3 align-middle;
   }
   .tbl tbody tr {
-    @apply transition-colors hover:bg-slate-50/70;
+    @apply transition-colors duration-150 hover:bg-slate-100/50;
   }
   /* Kolom pertama & terakhir sejajar dengan padding judul kartu (px-5). */
   .tbl th:first-child,
@@ -123,4 +190,23 @@
   body {
     background: #fff;
   }
+}
+
+/*
+ * Lembar nota: memakai font sistem yang umum di nota cetak (Arial/Helvetica),
+ * bukan font web, dengan tinta hitam murni dan angka sejajar agar mudah dibaca setelah dicetak.
+ */
+.nota-doc {
+  --color-slate-900: #000;
+  --color-slate-800: #111;
+  --color-slate-700: #222;
+  --color-slate-600: #333;
+  --color-slate-500: #444;
+  color: #000;
+  font-family: Arial, Helvetica, "Liberation Sans", "Nimbus Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.nota-doc * {
+  font-family: inherit;
 }

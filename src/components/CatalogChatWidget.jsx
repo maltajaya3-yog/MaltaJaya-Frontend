@@ -29,7 +29,7 @@ const QUICK_PROMPTS = [
   { label: 'Cara memesan untuk toko atau gereja', query: 'Bagaimana cara memesan patung atau salib untuk toko maupun gereja?' },
 ];
 
-const CLOSE_MS = 200;
+const CLOSE_MS = 180;
 
 function prefersReducedMotion() {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -58,7 +58,6 @@ export default function CatalogChatWidget() {
     messagesRef.current = messages;
   }, [messages]);
 
-  // Gulir daftar pesan saja (bukan seluruh halaman) ke pesan terbaru.
   useEffect(() => {
     const el = listRef.current;
     if (!el || !isOpen) return;
@@ -72,7 +71,7 @@ export default function CatalogChatWidget() {
     setIsOpen(true);
     requestAnimationFrame(() => {
       dlg?.setAttribute('data-open', '');
-      inputRef.current?.focus({ preventScroll: true });
+      inputRef.current?.focus();
     });
   }, []);
 
@@ -83,7 +82,7 @@ export default function CatalogChatWidget() {
     closeTimer.current = window.setTimeout(() => {
       if (dlg?.open) dlg.close();
     }, prefersReducedMotion() ? 0 : CLOSE_MS);
-    launcherRef.current?.focus({ preventScroll: true });
+    launcherRef.current?.focus();
   }, []);
 
   const sendQuery = useCallback(async (rawQuery) => {
@@ -144,7 +143,6 @@ export default function CatalogChatWidget() {
     }
   }, []);
 
-  // Tombol di halaman dapat membuka widget lewat openCatalogChat().
   useEffect(() => {
     function onOpen(e) {
       openPanel();
@@ -156,15 +154,14 @@ export default function CatalogChatWidget() {
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
-  // Bayangan tombol mengikuti latar di bawahnya: gelap di section terang, cahaya emas di section gelap.
   const [onDark, setOnDark] = useState(false);
   useEffect(() => {
     let frame = 0;
     const check = () => {
       frame = 0;
-      const btn = launcherRef.current;
-      if (!btn) return;
-      const r = btn.getBoundingClientRect();
+      const btnEl = launcherRef.current;
+      if (!btnEl) return;
+      const r = btnEl.getBoundingClientRect();
       const y = r.top + r.height / 2;
       const dark = [...document.querySelectorAll('[data-surface="dark"]')].some((el) => {
         const b = el.getBoundingClientRect();
@@ -214,16 +211,15 @@ export default function CatalogChatWidget() {
             closePanel();
           }
         }}
-        className="chat-panel fixed inset-x-2 bottom-2 z-50 m-0 h-[min(40rem,calc(100dvh-1rem))] w-auto max-w-none flex-col overflow-hidden shadow-float rounded-card bg-paper p-0 text-ink open:flex sm:inset-x-auto sm:right-6 sm:bottom-24 sm:h-[min(38rem,calc(100dvh-8rem))] sm:w-[24rem]"
+        className="chat-panel chat-elevation fixed inset-x-2 bottom-2 z-50 m-0 h-[min(39rem,calc(100dvh-1rem))] w-auto max-w-none flex-col overflow-hidden rounded-card bg-paper p-0 text-ink open:flex sm:inset-x-auto sm:right-6 sm:bottom-22 sm:h-[min(37rem,calc(100dvh-7.5rem))] sm:w-[24rem]"
       >
-        {/* Kepala panel */}
-        <div className="flex items-center gap-3 border-b border-line px-4 py-3.5">
-          <span className="relative flex size-10 shrink-0 items-center justify-center rounded-ctl bg-ink" aria-hidden="true">
-            <img src="/brand/maltajaya-mark.webp" alt="" className="size-5" width="20" height="20" />
-            <span className="absolute right-0 bottom-0 size-2.5 rounded-ctl border-2 border-paper bg-emerald-500" />
+        <div className="relative z-10 flex items-center gap-3 bg-alabaster px-4 py-3 shadow-[0_6px_14px_-12px_rgb(15_34_39/0.35)]">
+          <span className="relative flex size-9 shrink-0 items-center justify-center rounded-ctl bg-ink" aria-hidden="true">
+            <img src="/brand/maltajaya-mark.webp" alt="" className="size-[18px]" width="18" height="18" />
+            <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-chip border-2 border-alabaster bg-emerald-600" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="font-serif text-[17px] leading-tight font-medium">
+            <h2 id={titleId} className="text-[17px] leading-tight font-medium tracking-[-0.01em] text-ink">
               Asisten Maltajaya
             </h2>
             <p className="truncate text-xs text-stone">Stok, ukuran &amp; cara pesan</p>
@@ -232,8 +228,7 @@ export default function CatalogChatWidget() {
             type="button"
             onClick={handleReset}
             aria-label="Mulai ulang percakapan"
-            title="Mulai ulang"
-            className="btn-press inline-flex size-9 items-center justify-center rounded-ctl text-stone hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink"
+            className="btn-press inline-flex size-10 items-center justify-center rounded-ctl text-stone hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink"
           >
             <RotateCcw className="size-4" aria-hidden="true" />
           </button>
@@ -241,38 +236,37 @@ export default function CatalogChatWidget() {
             type="button"
             onClick={closePanel}
             aria-label="Tutup asisten"
-            className="btn-press inline-flex size-9 items-center justify-center rounded-ctl text-stone hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink"
+            className="btn-press inline-flex size-10 items-center justify-center rounded-ctl text-stone hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink"
           >
             <X className="size-[18px]" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Percakapan */}
         <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5">
           <ul role="list" className="space-y-5">
             {messages.map((m) => (
               <li key={m.id} className={`chat-msg-in flex flex-col ${m.sender === 'user' ? 'items-end' : 'items-start'}`}>
                 {m.sender === 'user' ? (
-                  <p className="max-w-[85%] rounded-ctl rounded-br-[6px] bg-ink px-4 py-2.5 text-sm leading-relaxed whitespace-pre-line text-alabaster">
+                  <p className="max-w-[85%] rounded-ctl bg-ink px-4 py-2.5 text-sm leading-relaxed whitespace-pre-line text-alabaster">
                     {m.text}
                   </p>
                 ) : (
                   <div className="max-w-[92%]">
                     {m.refused && (
-                      <p className="mb-2 inline-flex items-center gap-1.5 rounded-ctl bg-amber-100/70 px-2.5 py-1 text-[11px] font-medium text-amber-900">
+                      <p className="mb-2 inline-flex items-center gap-1.5 rounded-chip bg-amber-100/80 px-2.5 py-1 text-[11px] font-medium text-amber-900">
                         <ShieldAlert className="size-3.5" aria-hidden="true" />
                         Di luar topik layanan Maltajaya
                       </p>
                     )}
                     {m.escalated && (
-                      <p className="mb-2 inline-flex items-center gap-1.5 rounded-ctl bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-800">
+                      <p className="mb-2 inline-flex items-center gap-1.5 rounded-chip bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-800">
                         <AlertCircle className="size-3.5" aria-hidden="true" />
                         Diteruskan langsung ke pemilik usaha
                       </p>
                     )}
                     <p
                       className={`text-sm leading-relaxed whitespace-pre-line ${
-                        m.isError ? 'rounded-ctl bg-alabaster px-4 py-3 text-ink-soft' : 'text-ink'
+                        m.isError ? 'rounded-ctl bg-red-50 px-4 py-3 text-red-900' : 'text-ink'
                       }`}
                     >
                       {m.text}
@@ -285,7 +279,7 @@ export default function CatalogChatWidget() {
                         className="btn-press mt-3 inline-flex min-h-10 items-center gap-2 rounded-ctl bg-whatsapp px-4 text-[13px] font-semibold text-white hover:bg-[#0f5232] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-whatsapp"
                       >
                         <WhatsAppIcon className="size-4" />
-                        Lanjutkan dengan admin
+                        <span>Lanjutkan dengan admin</span>
                         <span className="sr-only">(membuka WhatsApp di tab baru)</span>
                       </a>
                     )}
@@ -296,19 +290,19 @@ export default function CatalogChatWidget() {
 
             {isFresh && (
               <li className="chat-msg-in">
-                <p className="mb-1 text-sm text-stone">Sering ditanyakan</p>
-                <ul role="list" className="divide-y divide-line border-y border-line">
+                <p className="mb-1.5 text-xs font-semibold text-stone">Pertanyaan populer</p>
+                <ul role="list" className="space-y-1.5">
                   {QUICK_PROMPTS.map((item) => (
                     <li key={item.label}>
                       <button
                         type="button"
                         disabled={isLoading}
                         onClick={() => sendQuery(item.query)}
-                        className="group flex min-h-11 w-full items-center justify-between gap-3 rounded-chip py-2.5 text-left text-sm text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
+                        className="btn-press shadow-soft group flex min-h-11 w-full items-center justify-between gap-3 rounded-ctl bg-card px-3.5 py-2.5 text-left text-sm text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
                       >
-                        {item.label}
+                        <span>{item.label}</span>
                         <ArrowUpRight
-                          className="size-4 shrink-0 text-stone transition-transform duration-300 ease-[var(--ease-out-quint)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-bronze"
+                          className="size-4 shrink-0 text-stone transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-bronze"
                           aria-hidden="true"
                         />
                       </button>
@@ -321,19 +315,18 @@ export default function CatalogChatWidget() {
             {isLoading && (
               <li className="flex items-center gap-2 text-sm text-stone" role="status">
                 <span className="inline-flex gap-1" aria-hidden="true">
-                  <span className="typing-dot size-1.5 rounded-ctl bg-bronze" />
-                  <span className="typing-dot size-1.5 rounded-ctl bg-bronze" />
-                  <span className="typing-dot size-1.5 rounded-ctl bg-bronze" />
+                  <span className="typing-dot size-1.5 rounded-chip bg-bronze" />
+                  <span className="typing-dot size-1.5 rounded-chip bg-bronze" />
+                  <span className="typing-dot size-1.5 rounded-chip bg-bronze" />
                 </span>
-                Memeriksa katalog…
+                <span>Memeriksa katalog…</span>
               </li>
             )}
           </ul>
         </div>
 
-        {/* Kolom tanya */}
-        <div className="border-t border-line bg-paper px-3 pt-3 pb-3">
-          <form onSubmit={handleSubmit} className="flex items-center gap-2 rounded-ctl border border-line bg-white py-1 pr-1 pl-4 focus-within:border-ink/40">
+        <div className="bg-alabaster px-3 py-3 shadow-[0_-6px_14px_-12px_rgb(15_34_39/0.3)]">
+          <form onSubmit={handleSubmit} className="shadow-soft flex items-center gap-2 rounded-ctl bg-card py-1 pr-1 pl-3.5 ring-gold/30 transition-shadow focus-within:ring-3">
             <label htmlFor={inputId} className="sr-only">
               Tanyakan patung, salib, ukuran, atau pengiriman
             </label>
@@ -348,9 +341,8 @@ export default function CatalogChatWidget() {
               onChange={(e) => setDraft(e.target.value)}
               maxLength={500}
               aria-describedby={hintId}
-              placeholder="Tulis pertanyaan Anda…"
+              placeholder="Tulis nama patung atau ukuran…"
               enterKeyHint="send"
-              autoComplete="off"
               className="min-h-10 min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-stone focus:outline-none sm:text-sm"
             />
             <button
@@ -372,22 +364,30 @@ export default function CatalogChatWidget() {
         ref={launcherRef}
         type="button"
         onClick={isOpen ? closePanel : openPanel}
-        data-on-dark={onDark || undefined}
         aria-expanded={isOpen}
         aria-controls={dialogId}
         aria-label={isOpen ? 'Tutup asisten Maltajaya' : 'Buka asisten Maltajaya: tanya stok dan koleksi'}
-        className={`btn-press fixed right-4 bottom-4 z-40 items-center gap-3 rounded-ctl bg-ink p-2 text-[15px] sm:pr-5 font-semibold text-alabaster launcher-shadow hover:bg-night-2 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink sm:right-6 sm:bottom-6 ${
-          isOpen ? 'hidden sm:inline-flex' : 'inline-flex'
-        }`}
+        className={`btn-press launcher-elevation fixed right-4 bottom-4 z-40 min-h-12 items-center gap-2.5 rounded-ctl p-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-3 sm:right-6 sm:bottom-6 sm:pr-4 ${
+          onDark
+            ? 'bg-paper text-ink hover:bg-alabaster focus-visible:outline-gold-soft'
+            : 'bg-ink text-alabaster hover:bg-night-2 focus-visible:outline-ink'
+        } ${isOpen ? 'hidden sm:inline-flex' : 'inline-flex'}`}
       >
-        <span className="flex size-10 items-center justify-center rounded-ctl bg-white/[0.08] sm:size-9" aria-hidden="true">
+        <span
+          className={`flex size-8 items-center justify-center rounded-chip ${
+            onDark ? 'bg-ink text-alabaster' : 'bg-white/[0.08]'
+          }`}
+          aria-hidden="true"
+        >
           {isOpen ? (
-            <X className="size-[18px]" />
+            <X className="size-4" />
           ) : (
-            <img src="/brand/maltajaya-mark.webp" alt="" className="size-[18px]" width="18" height="18" />
+            <img src="/brand/maltajaya-mark.webp" alt="" className="size-4" width="16" height="16" />
           )}
         </span>
-        <span className="hidden sm:inline" aria-hidden="true">{isOpen ? 'Tutup' : 'Tanya koleksi'}</span>
+        <span className="hidden sm:inline" aria-hidden="true">
+          {isOpen ? 'Tutup' : 'Tanya koleksi'}
+        </span>
       </button>
     </div>
   );

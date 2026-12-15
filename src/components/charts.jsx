@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { cx } from '../lib/cx';
 
 // Palet 2 seri, sudah divalidasi (lightness, chroma, CVD ΔE ≥ 8, kontras ≥ 3:1 pada latar putih).
-export const SERIES_COLORS = ['#2d4ea8', '#d97a2b'];
+export const SERIES_COLORS = ['#163038', '#c49a3f'];
 
 function niceMax(v) {
   if (v <= 0) return 1;

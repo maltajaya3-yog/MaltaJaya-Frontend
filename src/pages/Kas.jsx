@@ -87,7 +87,7 @@ function KasModal({ entry, onClose, onSaved }) {
       description="Untuk transaksi seperti paket COD, bahan baku, dan biaya operasional."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button variant="secondary" data-cancel onClick={onClose} disabled={saving}>
             Batal
           </Button>
           <Button type="submit" form="kas-form" loading={saving}>
@@ -158,7 +158,7 @@ function DeleteModal({ entry, onClose, onDeleted }) {
       title="Hapus transaksi?"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button variant="secondary" data-cancel onClick={onClose} disabled={saving}>
             Batal
           </Button>
           <Button variant="danger" onClick={confirm} loading={saving}>
