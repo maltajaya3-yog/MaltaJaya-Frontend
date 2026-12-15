@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../services/api';
 import { cleanText, isIntInRange, KODE_PATTERN, MAX_RUPIAH } from '../../lib/validate';
+import { rupiah } from '../../lib/format';
 import { Button, Field, ImagePicker, Input, invalidProps, Modal, Select } from '../../components/ui';
 
 const EMPTY_FORM = { kode: '', nama: '', kategori: 'patung', bahan: '', ukuran: '', harga: '', tarifBorongan: '0', stokAwal: '' };
@@ -19,6 +21,48 @@ function validateForm(form, { isEdit, canEditRate }) {
   if (canEditRate && !isIntInRange(form.tarifBorongan, 0, MAX_RUPIAH)) e.tarifBorongan = 'Isi angka 0 atau lebih.';
   if (!isEdit && form.stokAwal !== '' && !isIntInRange(form.stokAwal, 0, 100_000)) e.stokAwal = 'Isi angka 0 atau lebih.';
   return e;
+}
+
+/** Hasil audit harga dari model katalog AI (estimasi harga wajar + peringatan salah ketik). */
+function CekHargaAI({ form }) {
+  const [state, setState] = useState({ loading: false, hasil: null, error: null });
+  const ready = cleanText(form.nama, 80);
+
+  async function cek() {
+    setState({ loading: true, hasil: null, error: null });
+    try {
+      setState({ loading: false, hasil: await api.ai.cekHarga(form), error: null });
+    } catch (err) {
+      setState({ loading: false, hasil: null, error: err.message });
+    }
+  }
+
+  const { hasil } = state;
+  return (
+    <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-sm sm:col-span-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-slate-600">Bandingkan harga jual dengan estimasi harga wajar dari model AI katalog.</p>
+        <Button type="button" size="sm" variant="secondary" onClick={cek} loading={state.loading} disabled={!ready}>
+          <Sparkles className="size-3.5" aria-hidden="true" /> Cek harga wajar (AI)
+        </Button>
+      </div>
+      {state.error && <p className="text-red-700">{state.error}</p>}
+      {hasil && (
+        <div className="space-y-1 text-slate-700">
+          <p>
+            Estimasi <span className="font-semibold">{rupiah(hasil.estimasi)}</span> (wajar {rupiah(hasil.rentang[0])} – {rupiah(hasil.rentang[1])}) · dikenali
+            sebagai {hasil.subKategori.toLowerCase()} ({Math.round(hasil.yakin * 100)}% yakin)
+          </p>
+          {hasil.catatan.map((c) => (
+            <p key={c} className={hasil.anomali ? 'text-amber-800' : 'text-emerald-700'}>
+              {c}
+            </p>
+          ))}
+          <p className="text-xs text-slate-500">Hanya saran: model dilatih dari data katalog contoh, harga akhir tetap keputusan Owner.</p>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -142,6 +186,7 @@ export function PatungFormModal({ initial, canEditRate, onClose, onSaved }) {
         <Field label="Harga jual (Rp)" htmlFor="f-harga" error={errors.harga} hint={form.harga === '' ? 'Harga belum terverifikasi' : undefined}>
           <Input id="f-harga" type="number" inputMode="numeric" min={0} value={form.harga} onChange={set('harga')} disabled={!canEditRate} {...invalidProps('f-harga', errors.harga)} />
         </Field>
+        {canEditRate && <CekHargaAI form={form} />}
         {canEditRate && (
           <Field label="Tarif borongan per patung (Rp)" htmlFor="f-tarif" error={errors.tarifBorongan} hint="Dipakai untuk menghitung gaji perajin." required>
             <Input id="f-tarif" type="number" inputMode="numeric" min={0} value={form.tarifBorongan} onChange={set('tarifBorongan')} {...invalidProps('f-tarif', errors.tarifBorongan)} />

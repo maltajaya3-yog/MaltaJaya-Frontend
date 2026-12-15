@@ -70,9 +70,10 @@ function RisikoAI() {
       }
       bodyClassName="space-y-4 p-4"
     >
-      <Notice tone="warning">
-        Prototype: skor saat ini dihasilkan aturan simulasi. Nantinya diganti model klasifikasi buatan tim (Regresi Logistik vs Random Forest) yang dilayani FastAPI. Skor
-        bersifat pendukung keputusan dan tidak menggantikan catatan piutang.
+      <Notice tone="info">
+        Skor dihitung model klasifikasi tim AI (dilayani FastAPI) dari 8 angka buku piutang tiap toko: termin, saldo, tagihan & pembayaran 6 bulan, rasio pelunasan,
+        rata-rata hari pelunasan, nota terbuka, dan jarak sejak pembayaran terakhir. Nama toko tidak dikirim ke layanan AI. Skor bersifat pendukung keputusan dan tidak
+        menggantikan catatan piutang.
       </Notice>
       <AsyncContent resource={resource}>
         {([runs, summaries]) => {
@@ -103,7 +104,7 @@ function RisikoAI() {
                   </Select>
                 </label>
                 <p className="text-xs text-slate-500">
-                  Model: <span className="font-mono">{run.model}</span>
+                  Model: <span className="font-mono">{run.model}</span> · {run.hasil.length} toko
                 </p>
               </div>
 
@@ -134,6 +135,13 @@ function RisikoAI() {
                             <span className="w-9 text-right font-medium tabular-nums">{h.skor.toFixed(2)}</span>
                             <RisikoBadge status={h.label} />
                           </div>
+                          {h.faktor?.length > 0 && (
+                            <ul className="mt-1 max-w-xs list-disc space-y-0.5 pl-4 text-xs text-slate-500">
+                              {h.faktor.map((f) => (
+                                <li key={f}>{f}</li>
+                              ))}
+                            </ul>
+                          )}
                         </td>
                         <td className="num">{h.fitur.rataTelat > 0 ? `${h.fitur.rataTelat} hari` : 'tepat waktu'}</td>
                         <td className="num">{h.fitur.umurTertua ? `${h.fitur.umurTertua} hari` : '–'}</td>
@@ -168,8 +176,10 @@ function RisikoAI() {
                       ))}
                     </div>
                     <p className="mt-3 text-xs text-slate-500">
-                      {waktu(summary.waktu)} · {summary.oleh} · sumber: narasi templat (cadangan). Versi final memakai API model generatif lewat backend, hanya dengan data
-                      agregat tanpa nama toko.
+                      {waktu(summary.waktu)} · {summary.oleh} · sumber:{' '}
+                      {summary.cadangan
+                        ? 'narasi templat dari angka agregat (layanan AI belum menyediakan model generatif untuk ringkasan).'
+                        : summary.sumber}
                     </p>
                   </>
                 ) : (
