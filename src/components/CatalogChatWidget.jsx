@@ -346,6 +346,7 @@ export default function CatalogChatWidget() {
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              maxLength={500}
               aria-describedby={hintId}
               placeholder="Tulis pertanyaan Anda…"
               enterKeyHint="send"

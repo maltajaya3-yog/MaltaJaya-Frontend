@@ -14,7 +14,7 @@ export function BrandWordmark({ variant = 'ink', className }) {
   return <img src={LOGO[variant] ?? LOGO.ink} alt="Maltajaya" width={1000} height={217} className={cx('h-8 w-auto select-none', className)} draggable={false} />;
 }
 
-/** Logo yang bisa diklik. Dipakai di halaman sistem (/sistem) dan login. */
+/** Logo yang bisa diklik. Dipakai di halaman login. */
 export default function BrandLogo({ to = '/', variant, className }) {
   return (
     <Link to={to} className={cx('inline-flex items-center', className)} aria-label="Maltajaya, ke halaman depan">

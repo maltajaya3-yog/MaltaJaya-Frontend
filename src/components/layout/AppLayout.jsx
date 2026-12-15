@@ -189,9 +189,6 @@ export function AppLayout() {
 
       <div className="lg:py-3 lg:pr-3 lg:pl-64 print:p-0">
         <div className="min-h-[calc(100dvh-1.5rem)] bg-slate-50/70 lg:rounded-2xl lg:border lg:border-white lg:shadow-[0_1px_3px_rgb(15_23_42/0.06)] print:min-h-0 print:border-0 print:bg-white print:shadow-none">
-          <div className="border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs text-amber-900 sm:px-6 lg:rounded-t-2xl print:hidden">
-            Prototype — semua data di aplikasi ini adalah <strong>data sintetis</strong>, bukan data operasional Maltajaya.
-          </div>
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 pt-5 sm:px-8 print:hidden">
             <Breadcrumb />
             <p className="hidden shrink-0 items-center gap-1.5 text-xs text-slate-500 sm:flex">

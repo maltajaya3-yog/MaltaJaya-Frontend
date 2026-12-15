@@ -394,14 +394,12 @@ export default function Landing() {
             <ul className="mt-3 space-y-2 text-sm text-slate-500">
               <li><Link to={cta.to} className="hover:text-slate-900">{user ? 'Buka dashboard' : 'Masuk'}</Link></li>
               <li>Akun dari pengelola</li>
-              <li>Data prototype sintetis</li>
             </ul>
           </div>
         </div>
         <div className="border-t border-slate-200">
           <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:justify-between sm:px-6">
             <p>© 2026 Maltajaya · Sistem Operasional &amp; Administrasi Internal</p>
-            <p>Prototype Capstone Asah 2026 · tim A26-CS197</p>
           </div>
         </div>
       </footer>

@@ -7,6 +7,11 @@ import { angka, tanggal } from '../../lib/format';
 import { AsyncContent, Badge, Button, Card, EmptyState, Field, Input, LocalPaged, Modal, Notice, Select, TableWrap } from '../../components/ui';
 import { api } from '../../services/api';
 
+// Sama dengan backend (CRAFT_BONUS_LATE_TOLERANCE_MINUTES): telat lebih dari ini menggugurkan premi hari itu.
+const TOLERANSI_TELAT_PREMI = 15;
+const dapatPremi = (entry) => entry.craft_bonus_eligible && Number(entry.work_day_credit) > 0
+  && Number(entry.late_minutes) <= TOLERANSI_TELAT_PREMI;
+
 function AttendanceForm({ date, employees, entry, onClose, onChanged }) {
   const toast = useToast();
   const [form, setForm] = useState({
@@ -14,7 +19,7 @@ function AttendanceForm({ date, employees, entry, onClose, onChanged }) {
     work_day_credit: entry?.work_day_credit ?? '1',
     overtime_hours: entry?.overtime_hours ?? '0',
     late_minutes: entry?.late_minutes ?? '0',
-    craft_bonus_eligible: entry?.craft_bonus_eligible ?? false,
+    craft_bonus_eligible: entry?.craft_bonus_eligible ?? true,
     notes: entry?.notes ?? '',
   });
   const [saving, setSaving] = useState(false);
@@ -22,8 +27,13 @@ function AttendanceForm({ date, employees, entry, onClose, onChanged }) {
 
   function change(event) {
     const { name, type, checked, value } = event.target;
-    setForm((previous) => ({ ...previous, [name]: type === 'checkbox' ? checked : value }));
+    setForm((previous) => {
+      const next = { ...previous, [name]: type === 'checkbox' ? checked : value };
+      if (name === 'late_minutes' && Number(value) > TOLERANSI_TELAT_PREMI) next.craft_bonus_eligible = false;
+      return next;
+    });
   }
+  const premiGugur = Number(form.late_minutes) > TOLERANSI_TELAT_PREMI || Number(form.work_day_credit) <= 0;
 
   async function save(event) {
     event.preventDefault();
@@ -85,15 +95,18 @@ function AttendanceForm({ date, employees, entry, onClose, onChanged }) {
           <Input id="attendance-late" name="late_minutes" type="number" min={0} max={2147483647} step={1} required value={form.late_minutes} onChange={change} />
         </Field>
         <label className="flex items-center gap-2 pt-6 text-sm text-slate-700">
-          <input type="checkbox" name="craft_bonus_eligible" checked={form.craft_bonus_eligible} onChange={change} />
+          <input type="checkbox" name="craft_bonus_eligible" checked={form.craft_bonus_eligible && !premiGugur} disabled={premiGugur} onChange={change} />
           Berhak premi
         </label>
         <Field label="Catatan" htmlFor="attendance-note" className="sm:col-span-2">
           <Input id="attendance-note" name="notes" maxLength={255} value={form.notes} onChange={change} />
         </Field>
-        {(Number(form.overtime_hours) > 0 || Number(form.late_minutes) > 0 || form.craft_bonus_eligible) && (
-          <div className="sm:col-span-2"><Notice tone="info">Draf payroll menunggu aturan perhitungan untuk lembur, telat, dan premi.</Notice></div>
-        )}
+        <div className="sm:col-span-2">
+          <Notice tone="info">
+            Lembur = jam × tarif lembur per jam. Potongan telat = menit × (tarif lembur per jam ÷ 60).
+            Premi kerajinan dihitung per hari masuk yang dicentang, gugur bila telat lebih dari {TOLERANSI_TELAT_PREMI} menit.
+          </Notice>
+        </div>
       </form>
     </Modal>
   );
@@ -196,7 +209,7 @@ function AttendanceDay({ date, canEdit }) {
                               <td className="num">{angka(entry.work_day_credit)}</td>
                               <td className="num">{angka(entry.overtime_hours)}</td>
                               <td className="num">{angka(entry.late_minutes)}</td>
-                              <td>{entry.craft_bonus_eligible ? <Badge tone="success">Ya</Badge> : <span className="text-slate-300">–</span>}</td>
+                              <td>{dapatPremi(entry) ? <Badge tone="success">Ya</Badge> : <span className="text-slate-300">–</span>}</td>
                               {editable && (
                                 <td>
                               <div className="flex justify-end gap-1">

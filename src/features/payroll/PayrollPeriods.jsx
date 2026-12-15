@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { Pencil } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useResource } from '../../hooks/useResource';
 import { angka, rupiah, tanggal } from '../../lib/format';
-import { AsyncContent, Badge, Button, ButtonLink, Card, EmptyState, Field, LocalPaged, Modal, Notice, Select, TableWrap } from '../../components/ui';
+import { isIntInRange } from '../../lib/validate';
+import { AsyncContent, Badge, Button, ButtonLink, Card, EmptyState, Field, Input, invalidProps, LocalPaged, Modal, Notice, Select, TableWrap } from '../../components/ui';
 import { api } from '../../services/api';
 import { CreatePayrollDraft } from './CreatePayrollDraft';
 
@@ -21,7 +23,75 @@ function SlipBasis({ item }) {
       <div key={sku}>{sku} · {angka(quantity)} unit × {rupiah(rate)}</div>
     ));
   }
-  return `${angka(item.days_worked)} hari × ${rupiah(source.daily_rate)}`;
+  const kali = (rate) => (rate ? ` × ${rupiah(rate)}` : '');
+  return (
+    <>
+      <div>{angka(item.days_worked)} hari × {rupiah(source.daily_rate)} = {rupiah(item.base_pay)}</div>
+      {Number(item.overtime_hours) > 0 && (
+        <div>Lembur {angka(item.overtime_hours)} jam{kali(source.hourly_rate)} = +{rupiah(item.overtime_pay)}</div>
+      )}
+      {item.craft_bonus_days > 0 && (
+        <div>Premi {angka(item.craft_bonus_days)} hari{kali(source.craft_bonus_rate)} = +{rupiah(item.craft_bonus_pay)}</div>
+      )}
+      {item.late_minutes > 0 && (
+        <div className="text-rose-700">Telat {angka(item.late_minutes)} menit = −{rupiah(item.late_deduction)}</div>
+      )}
+    </>
+  );
+}
+
+function BonModal({ periodId, item, onClose, onSaved }) {
+  const toast = useToast();
+  const maksimal = item.net_pay + item.cash_advance_deduction;
+  const [nominal, setNominal] = useState(String(item.cash_advance_deduction || ''));
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function save(event) {
+    event.preventDefault();
+    if (saving) return;
+    const amount = nominal.trim() === '' ? 0 : Number(nominal);
+    if (!isIntInRange(String(amount), 0, maksimal)) {
+      setError(`Isi 0 sampai ${rupiah(maksimal)}.`);
+      return;
+    }
+    setError('');
+    setSaving(true);
+    try {
+      await toast.promise(api.payrollPeriods.setCashAdvance(periodId, item.id, amount), {
+        loading: 'Menyimpan bon…',
+        success: amount ? 'Bon tersimpan.' : 'Bon dikosongkan.',
+      });
+      onSaved();
+    } catch {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={() => !saving && onClose()}
+      size="sm"
+      title="Bon (kasbon)"
+      description={`${item.full_name} · ${item.employee_code}`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>Batal</Button>
+          <Button type="submit" form="bon-form" loading={saving}>Simpan bon</Button>
+        </>
+      }
+    >
+      <form id="bon-form" onSubmit={save} noValidate className="space-y-4">
+        <Field label="Nominal bon (Rp)" htmlFor="bon-nominal" error={error} hint={`Dipotong dari gaji periode ini. Maksimal ${rupiah(maksimal)}. Isi 0 untuk mengosongkan.`}>
+          <Input id="bon-nominal" type="number" inputMode="numeric" min={0} max={maksimal} step={1} autoFocus value={nominal} onChange={(e) => setNominal(e.target.value)} {...invalidProps('bon-nominal', error)} />
+        </Field>
+        <p className="text-sm text-slate-600">
+          Gaji bersih setelah bon: <strong>{rupiah(Math.max(0, maksimal - (Number(nominal) || 0)))}</strong>
+        </p>
+      </form>
+    </Modal>
+  );
 }
 
 function ConfirmPeriodPayment({ period, onClose, onSaved }) {
@@ -67,6 +137,7 @@ function PeriodDetails({ id, canPay }) {
   const toast = useToast();
   const resource = useResource(() => api.payrollPeriods.detail(id), [id]);
   const [confirming, setConfirming] = useState(null);
+  const [bon, setBon] = useState(null);
   const [recalculating, setRecalculating] = useState(false);
   const visible = resource.loading || resource.error ? { ...resource, data: null } : resource;
 
@@ -92,6 +163,7 @@ function PeriodDetails({ id, canPay }) {
         {(period) => {
           const [label, tone] = STATUS[period.status];
           const cash = period.cash_transaction;
+          const editBon = canPay && period.status === 'draft';
           return (
             <Card title="Slip gaji periode">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -132,6 +204,7 @@ function PeriodDetails({ id, canPay }) {
                             <th>Pekerja</th>
                             <th>Jenis</th>
                             <th>Dasar hitung</th>
+                            <th className="num">Bon</th>
                             <th className="num">Gaji bersih</th>
                           </tr>
                         </thead>
@@ -141,6 +214,14 @@ function PeriodDetails({ id, canPay }) {
                               <td>{item.full_name} <span className="text-xs text-slate-500">{item.employee_code}</span></td>
                               <td>{TYPES[item.payroll_type]}</td>
                               <td className="text-xs"><SlipBasis item={item} /></td>
+                              <td className="num whitespace-nowrap">
+                                {item.cash_advance_deduction > 0 ? <span className="text-rose-700">−{rupiah(item.cash_advance_deduction)}</span> : <span className="text-slate-300">–</span>}
+                                {editBon && (
+                                  <Button size="sm" variant="ghost" className="ml-1" onClick={() => setBon(item)} aria-label={`Ubah bon ${item.full_name}`}>
+                                    <Pencil className="size-3.5" aria-hidden="true" />
+                                  </Button>
+                                )}
+                              </td>
                               <td className="num">{rupiah(item.net_pay)}</td>
                             </tr>
                           ))}
@@ -154,6 +235,17 @@ function PeriodDetails({ id, canPay }) {
           );
         }}
       </AsyncContent>
+      {bon && (
+        <BonModal
+          periodId={id}
+          item={bon}
+          onClose={() => setBon(null)}
+          onSaved={() => {
+            setBon(null);
+            resource.reload();
+          }}
+        />
+      )}
       {confirming && (
         <ConfirmPeriodPayment
           period={confirming}

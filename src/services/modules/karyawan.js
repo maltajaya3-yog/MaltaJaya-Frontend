@@ -19,6 +19,7 @@ const toKaryawan = (row) => ({
   kelompok: row.team_group ?? '',
   tarifHarian: row.daily_rate,
   tarifLembur: row.hourly_rate,
+  premiHarian: row.craft_bonus_rate,
   aktif: row.is_active,
 });
 
@@ -31,8 +32,17 @@ function toBody(input) {
   if (input.kelompok !== undefined) body.team_group = cleanText(input.kelompok, 50) || null;
   if (input.tarifHarian !== undefined) body.daily_rate = Number(input.tarifHarian) || 0;
   if (input.tarifLembur !== undefined) body.hourly_rate = Number(input.tarifLembur) || 0;
+  if (input.premiHarian !== undefined) body.craft_bonus_rate = Number(input.premiHarian) || 0;
   if (input.aktif !== undefined) body.is_active = input.aktif;
   return body;
+}
+
+export const PREMI_HARIAN_DEFAULT = 10_000;
+
+/** Usulan tarif lembur per jam: tarif harian ÷ 7 jam, dibulatkan ke atas per Rp100 (pola slip gaji pabrik). */
+export function usulanTarifLembur(tarifHarian) {
+  const harian = Number(tarifHarian);
+  return Number.isFinite(harian) && harian > 0 ? Math.ceil(harian / 7 / 100) * 100 : 0;
 }
 
 export const karyawanApi = {

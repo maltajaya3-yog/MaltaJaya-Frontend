@@ -66,7 +66,7 @@ export default function SiteHeader() {
 
         <div className="flex items-center gap-1.5">
           <Link
-            to="/sistem"
+            to="/login"
             title="Portal internal karyawan"
             aria-label="Portal internal karyawan"
             className="btn-press hidden size-10 items-center justify-center rounded-ctl text-ink-soft transition-colors duration-300 hover:bg-gold-soft/25 hover:text-ink focus-visible:outline-2 focus-visible:outline-ink sm:inline-flex"
@@ -129,7 +129,7 @@ export default function SiteHeader() {
           Hubungi admin lewat WhatsApp
         </a>
         <Link
-          to="/sistem"
+          to="/login"
           onClick={() => setMenuOpen(false)}
           className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-ctl text-sm text-ink-soft hover:bg-ink/5"
         >
