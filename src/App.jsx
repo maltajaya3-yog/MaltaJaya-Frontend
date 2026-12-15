@@ -1,8 +1,7 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
 import { RequireAuth, RequirePerm } from './components/RouteGuards';
 import Home from './pages/Home';
-import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Beranda from './pages/Beranda';
 import Stok from './pages/Stok';
@@ -26,8 +25,8 @@ export default function App() {
   return (
     <Routes>
       <Route index element={<Home />} />
-      {/* Halaman pengenalan sistem internal (sebelumnya di "/") */}
-      <Route path="/sistem" element={<Landing />} />
+      {/* Landing sistem internal disembunyikan; tautan lama /sistem langsung ke login. */}
+      <Route path="/sistem" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<Login />} />
       <Route
         element={
