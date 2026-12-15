@@ -1,15 +1,104 @@
 import { useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { ArrowLeftRight, Pencil, Plus } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useResource } from '../../hooks/useResource';
 import { rupiah } from '../../lib/format';
 import { cleanText, isIntInRange } from '../../lib/validate';
 import { AsyncContent, Badge, Button, Card, EmptyState, Field, Input, invalidProps, LocalPaged, Modal, Select, TableWrap } from '../../components/ui';
 import { api } from '../../services/api';
-import { JENIS_KARYAWAN } from '../../services/modules/karyawan';
+import { JENIS_KARYAWAN, PREMI_HARIAN_DEFAULT, usulanTarifLembur } from '../../services/modules/karyawan';
 
 const KODE_PATTERN = /^[A-Z0-9._-]{2,32}$/;
 const MAX_TARIF = 100_000_000;
+
+// Perpindahan dua arah antara karyawan harian dan perajin borongan (kontrak per unit).
+const TUJUAN_PINDAH = { harian: 'borongan', borongan: 'harian' };
+const HINT_LEMBUR = 'Usulan otomatis: tarif harian ÷ 7, dibulatkan ke atas per Rp100. Boleh diubah. Dipakai juga untuk potongan telat (per menit = tarif ÷ 60).';
+
+// Isi tarif lembur otomatis selama nilainya masih kosong atau masih sama dengan usulan dari tarif harian sebelumnya.
+function ikutiUsulan(tarifLemburSekarang, tarifHarianLama, tarifHarianBaru) {
+  const lembur = Number(tarifLemburSekarang) || 0;
+  return lembur === 0 || lembur === usulanTarifLembur(tarifHarianLama) ? String(usulanTarifLembur(tarifHarianBaru)) : tarifLemburSekarang;
+}
+
+function PindahJenisModal({ karyawan, onClose, onSaved }) {
+  const toast = useToast();
+  const tujuan = TUJUAN_PINDAH[karyawan.jenis];
+  const keHarian = tujuan === 'harian';
+  const [tarifHarian, setTarifHarian] = useState(String(karyawan.tarifHarian || ''));
+  const [tarifLembur, setTarifLembur] = useState(String(karyawan.tarifLembur || usulanTarifLembur(karyawan.tarifHarian)));
+  const [errors, setErrors] = useState({});
+  const ubahTarifHarian = (value) => {
+    setTarifLembur((lembur) => ikutiUsulan(lembur, tarifHarian, value));
+    setTarifHarian(value);
+  };
+  const [saving, setSaving] = useState(false);
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    const errs = {};
+    if (keHarian && !isIntInRange(tarifHarian, 1, MAX_TARIF)) errs.tarifHarian = 'Isi tarif harian lebih dari 0.';
+    if (keHarian && !isIntInRange(tarifLembur, 0, MAX_TARIF)) errs.tarifLembur = 'Isi angka 0 atau lebih.';
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+
+    const changes = keHarian ? { jenis: tujuan, tarifHarian: Number(tarifHarian), tarifLembur: Number(tarifLembur) } : { jenis: tujuan };
+    setSaving(true);
+    try {
+      await toast.promise(api.karyawan.update(karyawan.id, changes), {
+        loading: 'Memindahkan jenis pekerja…',
+        success: (k) => `${k.nama} sekarang ${JENIS_KARYAWAN[k.jenis].toLowerCase()}.`,
+      });
+      onSaved();
+    } catch {
+      // ditampilkan oleh toast
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={() => !saving && onClose()}
+      size="sm"
+      title="Pindah jenis pekerja"
+      description={`${karyawan.nama} (${karyawan.kode}): ${JENIS_KARYAWAN[karyawan.jenis]} → ${JENIS_KARYAWAN[tujuan]}`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
+            Batal
+          </Button>
+          <Button type="submit" form="pindah-jenis-form" loading={saving}>
+            Pindahkan
+          </Button>
+        </>
+      }
+    >
+      <form id="pindah-jenis-form" onSubmit={onSubmit} noValidate className="space-y-4">
+        <ul className="list-disc space-y-1 rounded-md bg-slate-50 py-2 pr-3 pl-7 text-sm text-slate-600">
+          <li>Riwayat absensi, produksi, dan slip gaji yang sudah dibayar tidak berubah.</li>
+          <li>Bisa dipindah setelah semua absensi dan unit lolos QC jenis lama masuk periode payroll yang sudah dibayar, dan tidak ada batch yang masih menunggu QC.</li>
+          <li>
+            {keHarian
+              ? 'Mulai sekarang karyawan ini muncul di Absensi dan digaji per hari, tidak lagi di form batch produksi.'
+              : 'Mulai sekarang karyawan ini muncul di form batch produksi dan digaji per unit lolos QC, tidak lagi di Absensi.'}
+          </li>
+        </ul>
+        {keHarian && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Tarif harian (Rp)" htmlFor="pj-harian" error={errors.tarifHarian} required>
+              <Input id="pj-harian" type="number" inputMode="numeric" min={1} value={tarifHarian} onChange={(e) => ubahTarifHarian(e.target.value)} {...invalidProps('pj-harian', errors.tarifHarian)} />
+            </Field>
+            <Field label="Tarif lembur per jam (Rp)" htmlFor="pj-lembur" error={errors.tarifLembur} hint={HINT_LEMBUR}>
+              <Input id="pj-lembur" type="number" inputMode="numeric" min={0} value={tarifLembur} onChange={(e) => setTarifLembur(e.target.value)} {...invalidProps('pj-lembur', errors.tarifLembur)} />
+            </Field>
+          </div>
+        )}
+      </form>
+    </Modal>
+  );
+}
 
 function KaryawanForm({ karyawan, onClose, onSaved }) {
   const toast = useToast();
@@ -22,10 +111,15 @@ function KaryawanForm({ karyawan, onClose, onSaved }) {
     kelompok: karyawan?.kelompok ?? '',
     tarifHarian: String(karyawan?.tarifHarian ?? 0),
     tarifLembur: String(karyawan?.tarifLembur ?? 0),
+    premiHarian: String(karyawan?.premiHarian ?? PREMI_HARIAN_DEFAULT),
   });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const setTarifHarian = (e) => {
+    const value = e.target.value;
+    setForm((f) => ({ ...f, tarifHarian: value, tarifLembur: ikutiUsulan(f.tarifLembur, f.tarifHarian, value) }));
+  };
   const pakaiTarifHarian = form.jenis !== 'borongan';
 
   async function onSubmit(e) {
@@ -35,10 +129,11 @@ function KaryawanForm({ karyawan, onClose, onSaved }) {
     if (cleanText(form.nama, 120).length < 2) errs.nama = 'Isi nama lengkap.';
     if (!isIntInRange(form.tarifHarian, 0, MAX_TARIF)) errs.tarifHarian = 'Isi angka 0 atau lebih.';
     if (!isIntInRange(form.tarifLembur, 0, MAX_TARIF)) errs.tarifLembur = 'Isi angka 0 atau lebih.';
+    if (!isIntInRange(form.premiHarian, 0, MAX_TARIF)) errs.premiHarian = 'Isi angka 0 atau lebih.';
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
-    const input = { ...form, tarifHarian: Number(form.tarifHarian), tarifLembur: Number(form.tarifLembur) };
+    const input = { ...form, tarifHarian: Number(form.tarifHarian), tarifLembur: Number(form.tarifLembur), premiHarian: Number(form.premiHarian) };
     // Saat mengubah, kirim hanya field yang berubah (jenis pekerja dikunci backend bila sudah ada riwayat).
     const changes = edit ? Object.fromEntries(Object.entries(input).filter(([k, v]) => v !== karyawan[k])) : input;
     if (edit && Object.keys(changes).length === 0) {
@@ -83,7 +178,7 @@ function KaryawanForm({ karyawan, onClose, onSaved }) {
             <Input id="kr-kode" value={form.kode} maxLength={32} onChange={set('kode')} placeholder="Mis. PRJ-01" className="uppercase" {...invalidProps('kr-kode', errors.kode)} />
           </Field>
           <Field label="Jenis pekerja" htmlFor="kr-jenis" required>
-            <Select id="kr-jenis" value={form.jenis} onChange={set('jenis')}>
+            <Select id="kr-jenis" value={form.jenis} onChange={set('jenis')} disabled={edit} title={edit ? 'Gunakan tombol Pindah jenis di tabel' : undefined}>
               {Object.entries(JENIS_KARYAWAN).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -106,10 +201,13 @@ function KaryawanForm({ karyawan, onClose, onSaved }) {
         {pakaiTarifHarian ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Tarif harian (Rp)" htmlFor="kr-harian" error={errors.tarifHarian} hint="Gaji = hari masuk × tarif harian.">
-              <Input id="kr-harian" type="number" inputMode="numeric" min={0} value={form.tarifHarian} onChange={set('tarifHarian')} {...invalidProps('kr-harian', errors.tarifHarian)} />
+              <Input id="kr-harian" type="number" inputMode="numeric" min={0} value={form.tarifHarian} onChange={setTarifHarian} {...invalidProps('kr-harian', errors.tarifHarian)} />
             </Field>
-            <Field label="Tarif lembur per jam (Rp)" htmlFor="kr-lembur" error={errors.tarifLembur}>
+            <Field label="Tarif lembur per jam (Rp)" htmlFor="kr-lembur" error={errors.tarifLembur} hint={HINT_LEMBUR}>
               <Input id="kr-lembur" type="number" inputMode="numeric" min={0} value={form.tarifLembur} onChange={set('tarifLembur')} {...invalidProps('kr-lembur', errors.tarifLembur)} />
+            </Field>
+            <Field label="Premi kerajinan per hari (Rp)" htmlFor="kr-premi" error={errors.premiHarian} hint="Bonus per hari masuk yang dicentang premi dan telat maksimal 15 menit.">
+              <Input id="kr-premi" type="number" inputMode="numeric" min={0} value={form.premiHarian} onChange={set('premiHarian')} {...invalidProps('kr-premi', errors.premiHarian)} />
             </Field>
           </div>
         ) : (
@@ -130,6 +228,7 @@ export function Employees() {
   const [query, setQuery] = useState('');
   const [modal, setModal] = useState(null);
   const [toggling, setToggling] = useState(null);
+  const [pindah, setPindah] = useState(null);
   const list = useResource(() => api.karyawan.list({ jenis, status, cari: query }), [jenis, status, query]);
 
   async function toggleAktif(k) {
@@ -163,7 +262,7 @@ export function Employees() {
           setQuery(cari);
         }}
       >
-        <Input aria-label="Cari karyawan" value={cari} onChange={(e) => setCari(e.target.value)} onBlur={() => setQuery(cari)} placeholder="Cari nama atau kode…" className="h-9 w-56" />
+        <Input aria-label="Cari karyawan" value={cari} onChange={(e) => setCari(e.target.value)} onBlur={() => setQuery(cari)} placeholder="Cari nama atau kode…" className="h-9 w-56" maxLength={60} />
         <Select aria-label="Jenis pekerja" value={jenis} onChange={(e) => setJenis(e.target.value)} className="h-9 w-44">
           <option value="">Semua jenis</option>
           {Object.entries(JENIS_KARYAWAN).map(([value, label]) => (
@@ -195,6 +294,8 @@ export function Employees() {
                         <th>Jenis</th>
                         <th>Kelompok</th>
                         <th className="num">Tarif harian</th>
+                        <th className="num">Lembur/jam</th>
+                        <th className="num">Premi/hari</th>
                         <th>Status</th>
                         <th className="w-0" />
                       </tr>
@@ -210,6 +311,8 @@ export function Employees() {
                           <td className="whitespace-nowrap">{JENIS_KARYAWAN[k.jenis] ?? k.jenis}</td>
                           <td className="text-slate-600">{k.kelompok || '–'}</td>
                           <td className="num">{k.jenis === 'borongan' ? '–' : rupiah(k.tarifHarian)}</td>
+                          <td className="num">{k.jenis === 'borongan' ? '–' : rupiah(k.tarifLembur)}</td>
+                          <td className="num">{k.jenis === 'borongan' ? '–' : rupiah(k.premiHarian)}</td>
                           <td>
                             <Badge tone={k.aktif ? 'success' : 'neutral'}>{k.aktif ? 'Aktif' : 'Nonaktif'}</Badge>
                           </td>
@@ -218,6 +321,11 @@ export function Employees() {
                               <Button size="sm" variant="ghost" onClick={() => setModal({ karyawan: k })} aria-label={`Ubah ${k.nama}`}>
                                 <Pencil className="size-3.5" aria-hidden="true" /> Ubah
                               </Button>
+                              {TUJUAN_PINDAH[k.jenis] && k.aktif && (
+                                <Button size="sm" variant="ghost" onClick={() => setPindah(k)} aria-label={`Pindah jenis ${k.nama}`}>
+                                  <ArrowLeftRight className="size-3.5" aria-hidden="true" /> Pindah jenis
+                                </Button>
+                              )}
                               <Button size="sm" variant="secondary" loading={toggling === k.id} onClick={() => toggleAktif(k)}>
                                 {k.aktif ? 'Nonaktifkan' : 'Aktifkan'}
                               </Button>
@@ -233,6 +341,17 @@ export function Employees() {
           )
         }
       </AsyncContent>
+
+      {pindah && (
+        <PindahJenisModal
+          karyawan={pindah}
+          onClose={() => setPindah(null)}
+          onSaved={() => {
+            setPindah(null);
+            list.reload();
+          }}
+        />
+      )}
 
       {modal && (
         <KaryawanForm
