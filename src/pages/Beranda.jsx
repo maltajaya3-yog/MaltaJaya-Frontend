@@ -11,6 +11,7 @@ import { GrafikPenjualan, KpiOwner, OperasionalStrip, UmurPiutang } from '../fea
 import { PrioritasPenagihan } from '../features/dasbor/PrioritasPenagihan';
 import { NotaTerbaru } from '../features/dasbor/NotaTerbaru';
 import { MutasiTerakhir } from '../features/dasbor/MutasiTerakhir';
+import { DasborDataScience, DS_PAGES } from '../features/dasbor/DasborDataScience';
 
 const QUICK_ACTIONS = [
   { perm: 'nota.create', to: '/nota/baru', icon: ReceiptText, title: 'Buat nota penjualan', desc: 'Input kode patung, stok terpotong otomatis' },
@@ -66,6 +67,11 @@ function BerandaOwner({ can }) {
         {can('nota.view') && <NotaTerbaru />}
         {can('mutasi.view') && <MutasiTerakhir />}
       </div>
+      <DasborDataScience
+        title="Ringkasan data (Data Science)"
+        pages={DS_PAGES.filter((p) => p.value === 'ringkasan_eksekutif')}
+        moreLink={{ to: '/analisis', label: 'Analisis piutang, stok & kas lengkap →' }}
+      />
     </div>
   );
 }
