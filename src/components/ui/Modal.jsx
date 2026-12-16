@@ -22,7 +22,7 @@ export function Modal({ open, onClose, title, description, size = 'md', footer, 
     if (dirtyRef.current && confirm) {
       askingRef.current = true;
       const ok = await confirm({
-        tone: 'warning',
+        tone: 'danger',
         title: 'Buang isian yang belum disimpan?',
         message: 'Isian di formulir ini belum disimpan. Kalau ditutup sekarang, isiannya hilang.',
         confirmLabel: 'Buang isian',

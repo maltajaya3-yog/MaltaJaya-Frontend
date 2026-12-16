@@ -245,7 +245,7 @@ function TransaksiTable({ rows, canEdit, onEdit, onDelete, resetKey }) {
                         <Button variant="ghost" size="sm" onClick={() => onEdit(r)} aria-label={`Ubah transaksi ${r.uraian}`} title="Ubah">
                           <Pencil className="size-3.5" aria-hidden="true" />
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => onDelete(r)} aria-label={`Hapus transaksi ${r.uraian}`} title="Hapus" className="text-red-600 hover:bg-red-50">
+                        <Button variant="dangerGhost" size="sm" onClick={() => onDelete(r)} aria-label={`Hapus transaksi ${r.uraian}`} title="Hapus">
                           <Trash2 className="size-3.5" aria-hidden="true" />
                         </Button>
                       </div>

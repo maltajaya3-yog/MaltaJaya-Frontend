@@ -216,7 +216,7 @@ function AttendanceDay({ date, canEdit }) {
                                 <Button variant="ghost" size="sm" onClick={() => setForm({ entry })} aria-label={`Ubah absensi ${entry.full_name}`} title="Ubah">
                                   <Pencil className="size-3.5" aria-hidden="true" />
                                 </Button>
-                                <Button variant="ghost" size="sm" onClick={() => setDeleting(entry)} aria-label={`Hapus absensi ${entry.full_name}`} title="Hapus" className="text-red-600 hover:bg-red-50">
+                                <Button variant="dangerGhost" size="sm" onClick={() => setDeleting(entry)} aria-label={`Hapus absensi ${entry.full_name}`} title="Hapus">
                                   <Trash2 className="size-3.5" aria-hidden="true" />
                                 </Button>
                               </div>

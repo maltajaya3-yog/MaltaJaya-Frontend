@@ -256,6 +256,7 @@ function NotaForm({ patung, tokoAwal }) {
     const terisi = rows.filter((r) => r.patung && r.qtyNum);
     const pembeli = tipe === 'toko' ? toko.find((t) => t.id === tokoId)?.nama : cleanText(pelanggan, 80);
     const ok = await confirm({
+      tone: 'success',
       title: 'Simpan nota ini?',
       message: 'Setelah disimpan, stok langsung dipotong dan nota tidak bisa dihapus. Pastikan isiannya sudah benar.',
       details: [
@@ -434,7 +435,7 @@ function NotaForm({ patung, tokoAwal }) {
                   {r.patung?.harga != null && r.qtyNum ? rupiah(r.patung.harga * r.qtyNum) : '–'}
                 </p>
                 <div className="col-start-2 row-start-1 flex justify-end md:col-start-auto md:row-start-auto md:pt-0.5">
-                  <Button variant="ghost" size="sm" onClick={() => removeLine(r.key)} aria-label={`Hapus baris ${idx + 1}`}>
+                  <Button variant="dangerGhost" size="sm" onClick={() => removeLine(r.key)} aria-label={`Hapus baris ${idx + 1}`}>
                     <Trash2 className="size-4" aria-hidden="true" />
                   </Button>
                 </div>

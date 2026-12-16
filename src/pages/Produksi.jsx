@@ -352,7 +352,7 @@ function KebutuhanTab({ data, filter, onFilter, canCreate, canWork, onCreate, on
                           </Button>
                         )}
                         {canCreate && k.status === 'menunggu' && (
-                          <Button size="sm" variant="ghost" onClick={() => onCancel(k)} aria-label={`Batalkan ${k.no}`}>
+                          <Button size="sm" variant="dangerGhost" onClick={() => onCancel(k)} aria-label={`Batalkan ${k.no}`}>
                             <X className="size-3.5" aria-hidden="true" /> Batalkan
                           </Button>
                         )}

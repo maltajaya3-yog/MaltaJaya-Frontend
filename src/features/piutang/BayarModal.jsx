@@ -111,7 +111,7 @@ export function BayarModal({ tokoList, tokoId: initialTokoId = '', notaId: initi
           <Button variant="secondary" data-cancel onClick={close} disabled={saving}>
             Batal
           </Button>
-          <Button type="submit" form="bayar-form" loading={saving} disabled={!nota || Boolean(errors.jumlah && !jumlahValid)}>
+          <Button type="submit" form="bayar-form" variant="success" loading={saving} disabled={!nota || Boolean(errors.jumlah && !jumlahValid)}>
             Simpan pembayaran
           </Button>
         </>
