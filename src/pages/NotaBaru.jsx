@@ -361,7 +361,7 @@ function NotaForm({ patung, tokoAwal }) {
             const kodeErr = errors[`kode-${r.key}`] && !r.patung ? errors[`kode-${r.key}`] : null;
             const qtyErr = errors[`qty-${r.key}`] && !r.qtyNum ? errors[`qty-${r.key}`] : null;
             return (
-              <li key={r.key} className={`grid grid-cols-2 gap-x-3 gap-y-2 px-4 py-3 md:grid-cols-[8rem_1fr_6rem_8rem_8rem_2.5rem] md:items-start ${r.kurang ? 'bg-red-50/60' : ''}`}>
+              <li key={r.key} className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 px-4 py-3 md:grid-cols-[8rem_1fr_6rem_8rem_8rem_2.5rem] md:items-start ${r.kurang ? 'bg-red-50/60' : ''}`}>
                 <div>
                   <label htmlFor={`kode-${r.key}`} className="mb-1 block text-xs text-slate-500 md:sr-only">
                     Kode barang {idx + 1}
@@ -427,7 +427,8 @@ function NotaForm({ patung, tokoAwal }) {
                     </p>
                   )}
                 </div>
-                <p className="pt-2 text-right text-sm tabular-nums text-slate-600">
+                <p className="text-right text-sm tabular-nums text-slate-600 md:pt-2">
+                  <span className="mb-1 block text-xs text-slate-500 md:hidden">Harga</span>
                   {r.patung?.harga != null ? rupiah(r.patung.harga) : r.patung ? 'Harga belum terverifikasi' : '–'}
                 </p>
                 <p className="col-span-2 text-right text-sm font-medium tabular-nums md:col-span-1 md:pt-2">
