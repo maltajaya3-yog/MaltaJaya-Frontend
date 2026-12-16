@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import * as Dialog from '@radix-ui/react-dialog';
 import { CalendarDays, ChevronRight, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../context/ConfirmContext';
@@ -170,34 +171,32 @@ export function AppLayout() {
         <UserBox />
       </aside>
 
-      {/* Header + drawer mobile */}
+      {/* Header + drawer mobile. Tombol menu jadi Dialog.Trigger supaya fokus kembali ke sana saat drawer ditutup. */}
+      <Dialog.Root open={open} onOpenChange={setOpen}>
       <header className="sticky top-0 z-30 flex items-center justify-between bg-alabaster/90 shadow-[0_6px_16px_-14px_rgb(15_34_39/0.35)] px-4 py-2.5 backdrop-blur lg:hidden print:hidden">
         <Brand />
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="btn-press rounded-ctl p-2 text-ink hover:bg-ink/[0.05]"
-          aria-label="Buka menu"
-          aria-expanded={open}
-        >
+        <Dialog.Trigger className="btn-press rounded-ctl p-2 text-ink hover:bg-ink/[0.05]" aria-label="Buka menu">
           <Menu className="size-5" />
-        </button>
+        </Dialog.Trigger>
       </header>
-      {open && (
-        <div className="fixed inset-0 z-40 lg:hidden print:hidden">
-          <div className="overlay-in absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={() => setOpen(false)} aria-hidden="true" />
-          <aside className="drawer-in absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-canvas shadow-xl">
-            <div className="flex items-center justify-between px-5 pt-4 pb-1">
-              <Brand />
-              <button type="button" onClick={() => setOpen(false)} className="btn-press rounded-ctl p-2 text-slate-500 hover:bg-[#fffdf9] hover:text-ink" aria-label="Tutup menu">
-                <X className="size-5" />
-              </button>
-            </div>
-            <SidebarNav onNavigate={() => setOpen(false)} />
-            <UserBox />
-          </aside>
-        </div>
-      )}
+      {/* Drawer mobile: Radix Dialog untuk kunci fokus, Esc, dan kunci scroll; tampilan tetap sama. */}
+        <Dialog.Portal>
+          <div className="fixed inset-0 z-40 lg:hidden print:hidden">
+            <Dialog.Overlay className="overlay-in absolute inset-0 bg-ink/40 backdrop-blur-[2px]" />
+            <Dialog.Content aria-describedby={undefined} className="drawer-in absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-canvas shadow-xl outline-none">
+              <Dialog.Title className="sr-only">Menu utama</Dialog.Title>
+              <div className="flex items-center justify-between px-5 pt-4 pb-1">
+                <Brand />
+                <Dialog.Close className="btn-press rounded-ctl p-2 text-slate-500 hover:bg-[#fffdf9] hover:text-ink" aria-label="Tutup menu">
+                  <X className="size-5" />
+                </Dialog.Close>
+              </div>
+              <SidebarNav onNavigate={() => setOpen(false)} />
+              <UserBox />
+            </Dialog.Content>
+          </div>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       <div className="lg:py-3 lg:pr-3 lg:pl-64 print:p-0">
         <div className="min-h-[calc(100dvh-1.5rem)] bg-paper lg:rounded-card lg:shadow-[0_1px_2px_rgb(122_86_12/0.04),0_12px_36px_-24px_rgb(15_34_39/0.2)] print:min-h-0 print:border-0 print:bg-white print:shadow-none">
