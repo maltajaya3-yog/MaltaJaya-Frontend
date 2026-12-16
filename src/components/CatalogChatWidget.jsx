@@ -261,7 +261,7 @@ export default function CatalogChatWidget() {
                     {m.escalated && (
                       <p className="mb-2 inline-flex items-center gap-1.5 rounded-chip bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-800">
                         <AlertCircle className="size-3.5" aria-hidden="true" />
-                        Diteruskan langsung ke pemilik usaha
+                        Keluhan prioritas, lanjutkan lewat WhatsApp
                       </p>
                     )}
                     <p
