@@ -2,6 +2,12 @@ import { http } from '../http';
 
 // Dasbor Owner & Manajer: GET /analytics/summary dan GET /analytics/collection-priority.
 export const analisisApi = {
+  /** Token berumur pendek untuk dasbor Data Science (Streamlit). Hasil: { token, expiresIn } (detik). */
+  async dsToken() {
+    const d = await http.post('/analytics/ds-token');
+    return { token: d.token, expiresIn: d.expires_in };
+  },
+
   async overview(jumlahBulan = 6) {
     const d = await http.get('/analytics/summary', { params: { months: jumlahBulan } });
     return {
