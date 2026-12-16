@@ -15,7 +15,8 @@ export const DS_PAGES = [
   { value: 'analisis_piutang', label: 'Piutang toko' },
   { value: 'analisis_penjualan_stok', label: 'Penjualan & stok' },
   { value: 'analisis_kas', label: 'Kas bulanan' },
-  { value: 'ringkasan_eksekutif', label: 'Ringkasan data' },
+  // Halaman default Streamlit (default=True) dilayani di "/", bukan "/ringkasan_eksekutif".
+  { value: 'ringkasan_eksekutif', label: 'Ringkasan data', path: '' },
 ];
 
 function dsUrl(page, token, embed) {
@@ -24,7 +25,8 @@ function dsUrl(page, token, embed) {
     params.set('embed', 'true');
     params.set('compact', 'true');
   }
-  return `${DS_URL}/${page}?${params}`;
+  const path = DS_PAGES.find((p) => p.value === page)?.path ?? page;
+  return `${DS_URL}/${path}?${params}`;
 }
 
 export function DasborDataScience({
