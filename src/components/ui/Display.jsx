@@ -1,6 +1,7 @@
+import { useEffect, useRef, useState } from 'react';
 import * as RadixTabs from '@radix-ui/react-tabs';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CircleAlert, CircleCheck, Info, RefreshCw, TriangleAlert, WifiOff } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleAlert, CircleCheck, Info, RefreshCw, TriangleAlert, WifiOff } from 'lucide-react';
 import { cx } from '../../lib/cx';
 import { Button } from './Button';
 import { Skeleton, Spinner } from './Spinner';
@@ -207,10 +208,69 @@ export function Tabs({ tabs, value, onChange, label }) {
   );
 }
 
+/**
+ * Pembungkus tabel yang bisa digeser ke samping. Bila tabel lebih lebar dari layar (umumnya di HP),
+ * muncul petunjuk "geser" dan bayangan di tepi yang masih punya kolom tersembunyi.
+ */
 export function TableWrap({ children }) {
-  // `relative` agar teks sr-only (position: absolute) di header ikut terpotong
-  // area scroll dan tidak melebarkan halaman di layar sempit.
-  return <div className="relative overflow-x-auto">{children}</div>;
+  const ref = useRef(null);
+  const [edge, setEdge] = useState({ overflow: false, left: false, right: false });
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      const next = { overflow: max > 1, left: el.scrollLeft > 1, right: el.scrollLeft < max - 1 };
+      setEdge((prev) =>
+        prev.overflow === next.overflow && prev.left === next.left && prev.right === next.right ? prev : next,
+      );
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener('scroll', update);
+      ro.disconnect();
+    };
+  }, []);
+
+  return (
+    <div>
+      {edge.overflow && (
+        <p className="flex items-center gap-1 px-5 pb-2 text-xs text-slate-500 print:hidden" aria-hidden="true">
+          Geser tabel untuk melihat kolom lain <ArrowRight className="size-3" />
+        </p>
+      )}
+      <div className="relative">
+        {/* `relative` agar teks sr-only (position: absolute) di header ikut terpotong
+            area scroll dan tidak melebarkan halaman di layar sempit. */}
+        <div
+          ref={ref}
+          className="relative overflow-x-auto overscroll-x-contain"
+          {...(edge.overflow && { tabIndex: 0, role: 'region', 'aria-label': 'Tabel, dapat digeser ke samping' })}
+        >
+          {children}
+        </div>
+        <div
+          aria-hidden="true"
+          className={cx(
+            'pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-ink/10 to-transparent transition-opacity print:hidden',
+            edge.left ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+        <div
+          aria-hidden="true"
+          className={cx(
+            'pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-ink/10 to-transparent transition-opacity print:hidden',
+            edge.right ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+      </div>
+    </div>
+  );
 }
 
 const NOTICE = {
