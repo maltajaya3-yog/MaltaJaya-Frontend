@@ -43,7 +43,7 @@ export function BarChart({ data, series, stacked = false, format, height = 180, 
         <Legend series={series} />
       </div>
       <div className="flex gap-2 pt-3">
-        <div className="relative w-14 shrink-0 text-right text-[11px] text-slate-400" style={{ height }} aria-hidden="true">
+        <div className="relative w-10 shrink-0 text-right text-[11px] text-slate-400 sm:w-14" style={{ height }} aria-hidden="true">
           {ticks.map((t) => (
             <span key={t} className="absolute right-0 -translate-y-1/2" style={{ bottom: `${(t / max) * 100}%` }}>
               {format(t, true)}
@@ -106,11 +106,25 @@ export function BarChart({ data, series, stacked = false, format, height = 180, 
             ))}
           </div>
           <div className="mt-1.5 flex gap-2 sm:gap-4" aria-hidden="true">
-            {data.map((d) => (
-              <span key={d.label} className="flex-1 truncate text-center text-[11px] text-slate-500">
-                {d.label}
-              </span>
-            ))}
+            {/* Label boleh turun ke baris kedua ("Agu" / "2026") agar tidak terpotong di HP.
+                Bila batangnya banyak, di layar sempit hanya label selang-seling (bulan terbaru selalu tampil). */}
+            {data.map((d, i) => {
+              const [first, ...rest] = String(d.label).split(' ');
+              return (
+                <span
+                  key={d.label}
+                  className={cx(
+                    'flex min-w-0 flex-1 flex-col items-center text-[11px] leading-tight whitespace-nowrap text-slate-500',
+                    data.length > 6 && (data.length - 1 - i) % 2 === 1 && 'invisible sm:visible',
+                    // Label terakhir di layar sempit dirapatkan ke kanan agar tidak terpotong tepi kartu.
+                    data.length > 6 && i === data.length - 1 && 'max-sm:items-end',
+                  )}
+                >
+                  <span>{first}</span>
+                  {rest.length > 0 && <span className="text-slate-400">{rest.join(' ')}</span>}
+                </span>
+              );
+            })}
           </div>
         </div>
       </div>
