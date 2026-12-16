@@ -86,7 +86,7 @@ export function AkunFormModal({ initial, defaultRole, isSelf, onClose, onSaved }
       description={isEdit ? 'Kosongkan password bila tidak ingin mengubahnya.' : 'Karyawan login memakai email dan password ini.'}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button variant="secondary" data-cancel onClick={onClose} disabled={saving}>
             Batal
           </Button>
           <Button type="submit" form="akun-form" loading={saving}>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { useResource } from '../hooks/useResource';
 import { api } from '../services/api';
 import { tanggal } from '../lib/format';
@@ -12,6 +13,7 @@ import { RiwayatQc } from '../features/qc/RiwayatQc';
 
 function InspectModal({ batch, onClose, onSaved }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const [lolos, setLolos] = useState(String(batch.menungguQc));
   const [perbaikan, setPerbaikan] = useState('0');
   const [ditolak, setDitolak] = useState('0');
@@ -37,6 +39,19 @@ function InspectModal({ batch, onClose, onSaved }) {
     if (nP > 0 && !cleanText(catatan, 200)) errs.catatan = 'Jelaskan bagian yang perlu diperbaiki.';
     setErrors(errs);
     if (Object.keys(errs).length) return;
+    const ok = await confirm({
+      tone: nD > 0 ? 'danger' : 'default',
+      title: 'Simpan hasil QC?',
+      message: 'Hasil pemeriksaan tidak bisa diubah setelah disimpan.',
+      details: [
+        ['Lolos (masuk stok)', `${nL} pcs`],
+        ['Perlu perbaikan', `${nP} pcs`],
+        ['Ditolak', `${nD} pcs`],
+        ...(sisa > 0 ? [['Belum diperiksa', `${sisa} pcs`]] : []),
+      ],
+      confirmLabel: 'Simpan hasil',
+    });
+    if (!ok) return;
     setSaving(true);
     try {
       await toast.promise(api.qc.inspect({ batchId: batch.id, lolos: nL, perbaikan: nP, ditolak: nD, catatan, action }), {
@@ -59,7 +74,7 @@ function InspectModal({ batch, onClose, onSaved }) {
       description={`${batch.no} · ${batch.nama} ${batch.ukuran} · perajin ${batch.perajin}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" data-cancel onClick={onClose}>
             Batal
           </Button>
           <Button type="submit" form="qc-form" loading={saving}>

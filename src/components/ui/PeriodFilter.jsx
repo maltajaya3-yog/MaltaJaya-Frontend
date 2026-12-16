@@ -49,7 +49,7 @@ export function PeriodFilter({ value, onChange, custom, onCustomChange, options 
   const today = todayISO();
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div role="radiogroup" aria-label="Periode" className="inline-flex max-w-full overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+      <div role="radiogroup" aria-label="Periode" className="inline-flex max-w-full overflow-x-auto rounded-ctl border border-slate-200 bg-slate-100/70 p-0.5">
         {options.map((p) => (
           <button
             key={p}
@@ -58,8 +58,8 @@ export function PeriodFilter({ value, onChange, custom, onCustomChange, options 
             aria-checked={value === p}
             onClick={() => onChange(p)}
             className={cx(
-              'rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors',
-              value === p ? 'bg-white text-brand-800 shadow-sm ring-1 ring-slate-200' : 'text-slate-600 hover:text-slate-900',
+              'btn-press rounded-[12px] px-3 py-1.5 text-xs font-medium whitespace-nowrap',
+              value === p ? 'bg-[#fffdf9] text-ink shadow-[0_1px_2px_rgb(15_34_39/0.08)] ring-1 ring-line' : 'text-slate-600 hover:text-ink',
             )}
           >
             {p === 'rentang' && <CalendarRange className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />}

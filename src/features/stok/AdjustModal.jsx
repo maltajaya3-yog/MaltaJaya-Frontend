@@ -49,7 +49,7 @@ export function AdjustModal({ patung, onClose, onSaved }) {
       description={`${patung.kode} · ${patung.nama} ${patung.ukuran}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button variant="secondary" data-cancel onClick={onClose} disabled={saving}>
             Batal
           </Button>
           <Button type="submit" form="adjust-form" loading={saving}>

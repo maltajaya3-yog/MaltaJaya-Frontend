@@ -20,17 +20,16 @@ export function waLink(message) {
  * Foto situs, disimpan di public/media/ (lihat public/media/README.md untuk sumber & lisensi).
  * Saat ini memakai foto stok Unsplash (lisensi gratis, boleh komersial) untuk suasana umum.
  * Foto produk & proses produksi sengaja tidak memakai stok: menunggu sesi foto asli di Maltajaya.
- * Caption sengaja kosong agar foto stok tidak terbaca sebagai foto produksi Maltajaya.
  */
-const m = (file, alt) => ({ src: `/media/${file}`, alt, caption: null });
+const m = (file, alt, width, height) => ({ src: `/media/${file}`, alt, width, height });
 
 export const MEDIA = {
-  hero: m('hero.jpg', 'Patung Bunda Maria di dalam gereja dengan cahaya hangat'),
-  heroDetail: m('hero-detail.jpg', 'Rosario kayu dengan salib, dilihat dari dekat'),
-  pribadi: m('jalur-pribadi.jpg', 'Rosario di atas Alkitab yang terbuka'),
-  toko: m('jalur-toko.jpg', 'Rosario dan medali rohani yang tertata'),
-  gereja: m('jalur-gereja.jpg', 'Patung Bunda Maria di gua batu'),
-  custom: m('custom-besar.jpg', 'Bagian dalam gereja dengan langit-langit tinggi'),
+  hero: m('hero.jpg', 'Patung Bunda Maria di dalam ruang gereja bercahaya hangat', 1198, 1800),
+  heroDetail: m('hero-detail.jpg', 'Detail rosario kayu dan salib dilihat dari dekat', 1800, 1200),
+  pribadi: m('jalur-pribadi.jpg', 'Rosario kayu di atas Alkitab yang terbuka untuk doa pribadi', 1400, 723),
+  toko: m('jalur-toko.jpg', 'Perlengkapan benda rohani dan medali yang tertata rapi', 1400, 788),
+  gereja: m('jalur-gereja.jpg', 'Patung Bunda Maria di relung batu taman doa', 933, 1400),
+  custom: m('custom-besar.jpg', 'Ruang dalam gereja dengan langit-langit tinggi dan altar', 1200, 1800),
 };
 
 /**

@@ -116,7 +116,7 @@ export function DetailQcModal({ inspeksi, onClose }) {
       title="Detail pemeriksaan QC"
       description={`${inspeksi.nama} ${inspeksi.ukuran} · diperiksa ${tanggal(inspeksi.tanggal)} oleh ${inspeksi.oleh}`}
       footer={
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" data-cancel onClick={onClose}>
           Tutup
         </Button>
       }

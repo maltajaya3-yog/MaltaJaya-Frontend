@@ -43,7 +43,7 @@ export function HapusPatungDialog({ patung, onClose, onDeleted }) {
       description={`${patung.nama} ${patung.ukuran}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={deleting}>
+          <Button variant="secondary" data-cancel onClick={onClose} disabled={deleting}>
             Batal
           </Button>
           <Button type="submit" form="hapus-form" variant="danger" loading={deleting}>

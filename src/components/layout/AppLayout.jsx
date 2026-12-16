@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { CalendarDays, ChevronRight, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { ROLE_LABEL } from '../../config/roles';
 import { cx } from '../../lib/cx';
 import { todayISO } from '../../lib/date';
@@ -12,9 +13,9 @@ import { BrandWordmark } from '../BrandLogo';
 
 function Brand() {
   return (
-    <Link to={HOME_PATH} className="flex flex-col items-start gap-1 rounded-lg" aria-label="Maltajaya, ke beranda">
+    <Link to={HOME_PATH} className="btn-press flex flex-col items-start gap-1.5 rounded-chip focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink" aria-label="Maltajaya, ke beranda">
       <BrandWordmark className="h-7" />
-      <p className="text-xs text-slate-500">Sistem Internal</p>
+      <p className="text-xs text-stone">Sistem internal · Studio Malta</p>
     </Link>
   );
 }
@@ -37,10 +38,10 @@ function SidebarNav({ onNavigate }) {
               title={label}
               className={({ isActive }) =>
                 cx(
-                  'flex h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border text-[13px] transition-colors',
+                  'btn-press flex h-[76px] flex-col items-center justify-center gap-1.5 rounded-card border text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
                   isActive
-                    ? 'border-brand-700 bg-brand-50 font-semibold text-brand-800 shadow-[0_0_0_3px_rgb(34_63_143/0.08)]'
-                    : 'border-transparent bg-white text-slate-700 hover:border-slate-200 hover:text-slate-900',
+                    ? 'border-ink bg-ink font-semibold text-alabaster shadow-[0_8px_20px_-12px_rgb(15_34_39/0.6)]'
+                    : 'border-ink/10 bg-card text-ink-soft hover:border-ink/30 hover:text-ink',
                 )
               }
             >
@@ -52,7 +53,7 @@ function SidebarNav({ onNavigate }) {
       </ul>
 
       {rows.length > 0 && (
-        <ul className="mt-4 space-y-2 border-t border-slate-200/80 pt-4">
+        <ul className="mt-4 space-y-1 pt-1">
           {rows.map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <NavLink
@@ -60,8 +61,8 @@ function SidebarNav({ onNavigate }) {
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cx(
-                    'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors',
-                    isActive ? 'bg-brand-50 font-semibold text-brand-800 ring-1 ring-brand-700' : 'bg-white/70 text-slate-700 hover:bg-white',
+                    'btn-press flex items-center gap-3 rounded-ctl px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+                    isActive ? 'bg-ink font-semibold text-alabaster' : 'text-ink-soft hover:bg-[#fffdf9] hover:text-ink',
                   )
                 }
               >
@@ -87,10 +88,21 @@ function initials(nama) {
 
 function UserBox() {
   const { user, logout } = useAuth();
+  const confirm = useConfirm();
+
+  async function onLogout() {
+    const ok = await confirm({
+      tone: 'logout',
+      title: 'Keluar dari sistem?',
+      message: `Anda akan keluar dari akun ${user.nama}. Isian yang belum disimpan di halaman ini akan hilang.`,
+      confirmLabel: 'Keluar',
+    });
+    if (ok) logout();
+  }
   return (
     <div className="p-4 pt-2">
-      <div className="flex items-center gap-3 rounded-xl bg-white p-2.5 shadow-[0_1px_2px_rgb(15_23_42/0.05)]">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-800" aria-hidden="true">
+      <div className="flex items-center gap-3 rounded-card border border-ink/10 bg-card p-2.5">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-ctl bg-gold-soft/35 text-xs font-bold text-bronze" aria-hidden="true">
           {initials(user.nama)}
         </div>
         <div className="min-w-0 flex-1">
@@ -99,8 +111,8 @@ function UserBox() {
         </div>
         <button
           type="button"
-          onClick={logout}
-          className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+          onClick={onLogout}
+          className="btn-press rounded-ctl p-2 text-slate-500 hover:bg-ink/[0.05] hover:text-ink"
           aria-label="Keluar"
           title="Keluar"
         >
@@ -130,7 +142,7 @@ function Breadcrumb() {
           <li key={c.label} className="flex min-w-0 items-center gap-1">
             {i > 0 && <ChevronRight className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />}
             {c.to ? (
-              <Link to={c.to} className="truncate hover:text-slate-800">
+              <Link to={c.to} className="link-underline truncate decoration-transparent hover:text-ink">
                 {c.label}
               </Link>
             ) : (
@@ -159,12 +171,12 @@ export function AppLayout() {
       </aside>
 
       {/* Header + drawer mobile */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5 lg:hidden print:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between bg-alabaster/90 shadow-[0_6px_16px_-14px_rgb(15_34_39/0.35)] px-4 py-2.5 backdrop-blur lg:hidden print:hidden">
         <Brand />
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+          className="btn-press rounded-ctl p-2 text-ink hover:bg-ink/[0.05]"
           aria-label="Buka menu"
           aria-expanded={open}
         >
@@ -173,11 +185,11 @@ export function AppLayout() {
       </header>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden print:hidden">
-          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setOpen(false)} aria-hidden="true" />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-canvas shadow-xl">
+          <div className="overlay-in absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={() => setOpen(false)} aria-hidden="true" />
+          <aside className="drawer-in absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-canvas shadow-xl">
             <div className="flex items-center justify-between px-5 pt-4 pb-1">
               <Brand />
-              <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-white" aria-label="Tutup menu">
+              <button type="button" onClick={() => setOpen(false)} className="btn-press rounded-ctl p-2 text-slate-500 hover:bg-[#fffdf9] hover:text-ink" aria-label="Tutup menu">
                 <X className="size-5" />
               </button>
             </div>
@@ -188,7 +200,7 @@ export function AppLayout() {
       )}
 
       <div className="lg:py-3 lg:pr-3 lg:pl-64 print:p-0">
-        <div className="min-h-[calc(100dvh-1.5rem)] bg-slate-50/70 lg:rounded-2xl lg:border lg:border-white lg:shadow-[0_1px_3px_rgb(15_23_42/0.06)] print:min-h-0 print:border-0 print:bg-white print:shadow-none">
+        <div className="min-h-[calc(100dvh-1.5rem)] bg-paper lg:rounded-card lg:shadow-[0_1px_2px_rgb(122_86_12/0.04),0_12px_36px_-24px_rgb(15_34_39/0.2)] print:min-h-0 print:border-0 print:bg-white print:shadow-none">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 pt-5 sm:px-8 print:hidden">
             <Breadcrumb />
             <p className="hidden shrink-0 items-center gap-1.5 text-xs text-slate-500 sm:flex">

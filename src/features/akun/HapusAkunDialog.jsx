@@ -36,7 +36,7 @@ export function HapusAkunDialog({ akun, onClose, onDone }) {
       title="Hapus akun?"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="secondary" data-cancel onClick={onClose} disabled={busy}>
             Batal
           </Button>
           <Button variant="danger" onClick={onConfirm} loading={busy}>

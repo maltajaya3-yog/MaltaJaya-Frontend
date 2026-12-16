@@ -15,7 +15,7 @@ function pageItems(page, totalPages) {
   return items;
 }
 
-const BTN = 'flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40';
+const BTN = 'flex h-8 min-w-8 items-center justify-center rounded-ctl px-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40';
 
 /**
  * Navigasi halaman untuk data berhalaman dari server.
@@ -40,7 +40,7 @@ export function Pagination({ page, totalPages, total, limit, onPageChange, onLim
               value={limit}
               onChange={(e) => onLimitChange(Number(e.target.value))}
               disabled={disabled}
-              className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none"
+              className="h-8 rounded-ctl border border-slate-200 bg-[#fffdf9] px-2 text-sm text-slate-700 focus:border-ink focus:ring-3 focus:ring-gold/25 focus:outline-none"
             >
               {limitOptions.map((n) => (
                 <option key={n} value={n}>
@@ -69,7 +69,7 @@ export function Pagination({ page, totalPages, total, limit, onPageChange, onLim
               disabled={disabled}
               aria-current={p === page ? 'page' : undefined}
               aria-label={`Halaman ${p}`}
-              className={cx(BTN, 'tabular-nums', p === page ? 'bg-brand-700 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100')}
+              className={cx(BTN, 'tabular-nums', p === page ? 'bg-ink text-alabaster' : 'text-slate-600 hover:bg-ink/[0.05]')}
             >
               {p}
             </button>

@@ -139,7 +139,7 @@ export function PatungFormModal({ initial, canEditRate, onClose, onSaved }) {
       description={isEdit ? 'Jumlah stok tidak diubah di sini. Gunakan "Sesuaikan" untuk stok opname.' : undefined}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button variant="secondary" data-cancel onClick={onClose} disabled={saving}>
             Batal
           </Button>
           <Button type="submit" form="patung-form" loading={saving}>

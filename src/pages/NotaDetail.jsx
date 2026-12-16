@@ -53,13 +53,16 @@ function NotaSheet({ nota }) {
   const cell = 'border border-slate-900 px-1.5 py-[3px]';
 
   return (
-    <article className="mx-auto w-full max-w-[210mm] bg-white p-6 text-[12.5px] leading-tight text-slate-900 sm:p-10 print:max-w-none print:p-0">
+    <article className="nota-doc mx-auto w-full max-w-[210mm] bg-white p-6 text-[12.5px] leading-tight text-slate-900 sm:p-10 print:max-w-none print:p-0">
       <header className="grid grid-cols-[64px_minmax(0,1fr)_76px] border border-slate-900 sm:grid-cols-[110px_minmax(0,1fr)_150px] print:grid-cols-[110px_minmax(0,1fr)_150px]">
         <div className="flex items-center justify-center border-r border-slate-900 p-1.5">
           <LogoMalta className="size-12 sm:size-[88px] print:size-[88px]" />
         </div>
-        <div className="px-1 py-1.5 text-center" style={{ fontFamily: "Impact, 'Arial Narrow', sans-serif" }}>
-          <p className="text-base leading-none tracking-wide sm:text-[30px] print:text-[30px]">STUDIO MALTA</p>
+        <div className="px-1 py-1.5 text-center">
+          {/* Hanya judul memakai huruf tebal sempit seperti kop nota kertas; rincian di bawahnya Arial agar mudah dibaca. */}
+          <p className="text-base leading-none tracking-wide sm:text-[30px] print:text-[30px]" style={{ fontFamily: "Impact, 'Arial Narrow', sans-serif" }}>
+            STUDIO MALTA
+          </p>
           <p className="mt-1 text-[11px] break-words">{INVOICE_HEADER.contact}</p>
           <p className="text-[11px] break-words">{INVOICE_HEADER.bank}</p>
           <p className="text-[11px] break-words">{INVOICE_HEADER.address}</p>
@@ -73,7 +76,7 @@ function NotaSheet({ nota }) {
       <section className="mt-1 flex items-start justify-between gap-4">
         <div className="flex items-start gap-2">
           <span className="pt-0.5">Nama :</span>
-          <div className="uppercase" style={{ fontFamily: "Impact, 'Arial Narrow', sans-serif" }}>
+          <div className="font-bold uppercase">
             <p className="text-[14px]">{nota.pembeli}</p>
             {nota.toko?.kota && <p className="text-[14px]">{nota.toko.kota}</p>}
           </div>

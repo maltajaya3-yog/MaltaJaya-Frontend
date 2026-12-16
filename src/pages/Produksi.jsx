@@ -48,7 +48,7 @@ function KebutuhanModal({ patung, onClose, onSaved }) {
       description="Dipakai bagian pengelola stok saat persediaan perlu ditambah."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" data-cancel onClick={onClose}>
             Batal
           </Button>
           <Button type="submit" form="kebutuhan-form" loading={saving}>
@@ -115,7 +115,7 @@ function BatalKebutuhanModal({ kebutuhan, onClose, onSaved }) {
       description={`${kebutuhan.no} · ${kebutuhan.nama} ${kebutuhan.ukuran} · ${angka(kebutuhan.qty)} pcs`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" data-cancel onClick={onClose}>
             Kembali
           </Button>
           <Button type="submit" form="batal-kebutuhan-form" variant="danger" loading={saving}>
@@ -173,7 +173,7 @@ function BatchModal({ patung, perajin, kebutuhan = null, onClose, onSaved }) {
       description={kebutuhan ? `Untuk kebutuhan ${kebutuhan.no}. Batch akan diperiksa QC sebelum barang masuk stok.` : 'Batch akan diperiksa QC sebelum barang masuk stok.'}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" data-cancel onClick={onClose}>
             Batal
           </Button>
           <Button type="submit" form="batch-form" loading={saving} disabled={!canSubmit}>
@@ -254,7 +254,7 @@ function RepairModal({ batch, onClose, onSaved }) {
       description={`${batch.no} · ${batch.nama} ${batch.ukuran}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" data-cancel onClick={onClose}>
             Batal
           </Button>
           <Button type="submit" form="repair-form" loading={saving}>

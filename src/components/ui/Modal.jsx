@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef } from 'react';
+import { useContext, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cx } from '../../lib/cx';
+import { ConfirmContext } from '../../context/confirmContextObject';
 
 const SIZES = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl' };
 
@@ -29,10 +30,36 @@ function unlockScroll() {
   saved = null;
 }
 
-export function Modal({ open, onClose, title, description, size = 'md', footer, children }) {
+export function Modal({ open, onClose, title, description, size = 'md', footer, children, role = 'dialog' }) {
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
+  const confirm = useContext(ConfirmContext);
+  // Ditandai saat pengguna mengetik/mengubah isian form di dalam modal. Menutup modal yang
+  // sudah diisi (tombol X, Esc, klik latar, atau tombol bertanda data-cancel) meminta konfirmasi dulu.
+  const dirtyRef = useRef(false);
+  const askingRef = useRef(false);
+
+  async function requestClose() {
+    if (askingRef.current) return;
+    if (dirtyRef.current && confirm) {
+      askingRef.current = true;
+      const ok = await confirm({
+        tone: 'warning',
+        title: 'Buang isian yang belum disimpan?',
+        message: 'Isian di formulir ini belum disimpan. Kalau ditutup sekarang, isiannya hilang.',
+        confirmLabel: 'Buang isian',
+        cancelLabel: 'Lanjut mengisi',
+      });
+      askingRef.current = false;
+      if (!ok) return;
+    }
+    onCloseRef.current?.();
+  }
+  const requestCloseRef = useRef(requestClose);
+  useEffect(() => {
+    requestCloseRef.current = requestClose;
+  });
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -40,13 +67,22 @@ export function Modal({ open, onClose, title, description, size = 'md', footer, 
 
   useEffect(() => {
     if (!open) return undefined;
+    dirtyRef.current = false;
     const previouslyFocused = document.activeElement;
     const panel = panelRef.current;
+    const markDirty = (e) => {
+      if (e.isTrusted && e.target.closest?.('form')) dirtyRef.current = true;
+    };
+    panel?.addEventListener('input', markDirty);
+    panel?.addEventListener('change', markDirty);
     const first = panel?.querySelector('input:not([disabled]), select:not([disabled]), textarea:not([disabled])');
     (first ?? panel)?.focus();
 
     const onKey = (e) => {
-      if (e.key === 'Escape') onCloseRef.current?.();
+      // Bila ada modal bertumpuk (mis. konfirmasi di atas form), hanya modal teratas yang merespons tombol.
+      const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]');
+      if (dialogs[dialogs.length - 1] !== panel) return;
+      if (e.key === 'Escape') requestCloseRef.current();
       if (e.key === 'Tab' && panel) {
         // Jaga fokus tetap di dalam modal
         const nodes = panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])');
@@ -66,6 +102,8 @@ export function Modal({ open, onClose, title, description, size = 'md', footer, 
     lockScroll();
     return () => {
       document.removeEventListener('keydown', onKey);
+      panel?.removeEventListener('input', markDirty);
+      panel?.removeEventListener('change', markDirty);
       unlockScroll();
       previouslyFocused?.focus?.();
     };
@@ -75,36 +113,49 @@ export function Modal({ open, onClose, title, description, size = 'md', footer, 
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 print:hidden">
-      <div className="absolute inset-0 bg-slate-900/40" onClick={() => onCloseRef.current?.()} aria-hidden="true" />
+      <div className="overlay-in absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={() => requestCloseRef.current()} aria-hidden="true" />
       <div
         ref={panelRef}
-        role="dialog"
+        role={role}
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cx(
-          'relative flex max-h-[92vh] w-full flex-col rounded-t-xl bg-white shadow-xl outline-none sm:rounded-xl',
+          'modal-in relative flex max-h-[92vh] w-full flex-col rounded-t-card bg-[#fffdf9] shadow-[0_24px_60px_-20px_rgb(15_34_39/0.35)] outline-none sm:rounded-card',
           SIZES[size],
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
+        <div className="flex items-start justify-between gap-4 px-5 pt-5 pb-2">
           <div>
-            <h2 id={titleId} className="text-base font-semibold text-slate-900">
+            <h2 id={titleId} className="text-xl font-light tracking-[-0.025em] text-ink">
               {title}
             </h2>
             {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
           </div>
           <button
             type="button"
-            onClick={() => onCloseRef.current?.()}
-            className="-m-1 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            onClick={() => requestCloseRef.current()}
+            className="btn-press -m-1 rounded-ctl p-1.5 text-slate-500 hover:bg-ink/[0.05] hover:text-ink"
             aria-label="Tutup"
           >
             <X className="size-5" />
           </button>
         </div>
         <div className="overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">{footer}</div>}
+        {footer && (
+          <div
+            className="flex justify-end gap-2 rounded-b-card bg-paper px-5 py-3"
+            onClickCapture={(e) => {
+              if (dirtyRef.current && e.target.closest('[data-cancel]')) {
+                e.preventDefault();
+                e.stopPropagation();
+                requestCloseRef.current();
+              }
+            }}
+          >
+            {footer}
+          </div>
+        )}
       </div>
     </div>,
     document.body,

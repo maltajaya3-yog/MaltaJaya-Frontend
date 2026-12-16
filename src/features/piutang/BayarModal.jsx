@@ -108,7 +108,7 @@ export function BayarModal({ tokoList, tokoId: initialTokoId = '', notaId: initi
       description={tokoList ? 'Pembayaran otomatis mengurangi sisa piutang dan masuk ke kas.' : namaToko}
       footer={
         <>
-          <Button variant="secondary" onClick={close} disabled={saving}>
+          <Button variant="secondary" data-cancel onClick={close} disabled={saving}>
             Batal
           </Button>
           <Button type="submit" form="bayar-form" loading={saving} disabled={!nota || Boolean(errors.jumlah && !jumlahValid)}>

@@ -69,7 +69,7 @@ function AttendanceForm({ date, employees, entry, onClose, onChanged }) {
       description={entry ? `${entry.full_name} · ${tanggal(date)}` : tanggal(date)}
       footer={
         <>
-          <Button variant="secondary" onClick={close} disabled={saving}>Batal</Button>
+          <Button variant="secondary" data-cancel onClick={close} disabled={saving}>Batal</Button>
           <Button type="submit" form="attendance-form" loading={saving}>Simpan absensi</Button>
         </>
       }
@@ -132,7 +132,7 @@ function DeleteAttendance({ entry, date, onClose, onDeleted }) {
       title="Hapus absensi?"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>Batal</Button>
+          <Button variant="secondary" data-cancel onClick={onClose} disabled={saving}>Batal</Button>
           <Button variant="danger" onClick={confirm} loading={saving}>Hapus</Button>
         </>
       }

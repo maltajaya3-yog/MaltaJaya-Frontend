@@ -1,0 +1,98 @@
+/* Status muat, kosong, dan galat untuk seluruh aplikasi (situs publik & sistem internal). */
+
+/* Pemutar: lingkaran tipis dengan busur emas berputar. */
+.mj-spinner {
+  animation: mj-spin 900ms linear infinite;
+}
+.mj-spinner__arc {
+  stroke-dasharray: 18 60;
+  animation: mj-arc 1400ms var(--ease-out-quint, ease) infinite;
+}
+@keyframes mj-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes mj-arc {
+  0% {
+    stroke-dasharray: 6 60;
+  }
+  50% {
+    stroke-dasharray: 34 60;
+  }
+  100% {
+    stroke-dasharray: 6 60;
+  }
+}
+
+/* Kerangka isi: bidang krem dengan kilau tipis yang lewat pelan. */
+.mj-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: rgb(125 89 13 / 0.07);
+}
+.mj-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 253 249 / 0.65), transparent);
+  animation: mj-shimmer 1600ms ease-in-out infinite;
+}
+@keyframes mj-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Muncul halus untuk kotak status. */
+.mj-fade-up {
+  animation: mj-fade-up 360ms var(--ease-out-quint, ease) both;
+}
+@keyframes mj-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Goyang kecil saat login gagal. */
+.mj-shake {
+  animation: mj-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@keyframes mj-shake {
+  10%,
+  90% {
+    transform: translate3d(-1px, 0, 0);
+  }
+  20%,
+  80% {
+    transform: translate3d(3px, 0, 0);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translate3d(-5px, 0, 0);
+  }
+  40%,
+  60% {
+    transform: translate3d(5px, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mj-spinner,
+  .mj-spinner__arc,
+  .mj-skeleton::after,
+  .mj-fade-up,
+  .mj-shake {
+    animation: none;
+  }
+  .mj-spinner__arc {
+    stroke-dasharray: 22 60;
+  }
+}

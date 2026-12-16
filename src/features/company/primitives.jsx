@@ -1,11 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { cx } from '../../lib/cx';
 
 /** Wordmark resmi Maltajaya. `tone="ink"` (hitam, default) untuk latar terang, `tone="gold"` untuk latar gelap. */
 export function MaltaLogo({ className, to = '/', tone = 'ink' }) {
   return (
-    <Link to={to} className={cx('btn-press inline-flex shrink-0 items-center rounded-chip', className)} aria-label="Maltajaya, ke halaman utama">
+    <Link
+      to={to}
+      className={cx(
+        'btn-press inline-flex shrink-0 items-center rounded-chip focus-visible:outline-2 focus-visible:outline-offset-3',
+        tone === 'gold' ? 'focus-visible:outline-gold-soft' : 'focus-visible:outline-ink',
+        className,
+      )}
+      aria-label="Maltajaya, ke halaman utama"
+    >
       <img
         src={tone === 'gold' ? '/brand/maltajaya-logo-1000.webp' : '/brand/maltajaya-logo-ink-1000.webp'}
         alt=""
@@ -18,116 +26,59 @@ export function MaltaLogo({ className, to = '/', tone = 'ink' }) {
   );
 }
 
-/** Elemen muncul halus saat masuk layar. */
-export function Reveal({ as: Tag = 'div', delay = 0, className, children, ...rest }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    if (!('IntersectionObserver' in window)) {
-      el.setAttribute('data-in', '');
-      return undefined;
-    }
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          el.setAttribute('data-in', '');
-          io.disconnect();
-        }
-      },
-      { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  useEffect(() => {
-    if (ref.current && delay) ref.current.style.setProperty('--reveal-delay', `${delay}ms`);
-  }, [delay]);
-  return (
-    <Tag ref={ref} className={cx('reveal', className)} {...rest}>
-      {children}
-    </Tag>
-  );
-}
-
-/** Siluet figur berkerudung, dipakai di plat pengganti foto. */
-function NicheFigure({ dark }) {
-  return (
-    <svg viewBox="0 0 100 210" className="absolute inset-x-0 bottom-[6%] mx-auto h-[72%] w-auto" aria-hidden="true">
-      <defs>
-        <linearGradient id={dark ? 'fig-d' : 'fig-l'} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={dark ? '#e2c07a' : '#fffaf0'} stopOpacity={dark ? 0.32 : 0.75} />
-          <stop offset="1" stopColor={dark ? '#e2c07a' : '#fffaf0'} stopOpacity={dark ? 0.06 : 0.12} />
-        </linearGradient>
-      </defs>
-      <path
-        fill={`url(#${dark ? 'fig-d' : 'fig-l'})`}
-        d="M50 16c-10 0-17 8-17 18 0 5 1.5 9 4 12.5C27 52 20 66 18 86l-7 104h78l-7-104c-2-20-9-34-19-39.5 2.5-3.5 4-7.5 4-12.5 0-10-7-18-17-18z"
-      />
-      <rect x="6" y="192" width="88" height="8" rx="1" fill={dark ? '#e2c07a' : '#fffaf0'} opacity={dark ? 0.14 : 0.35} />
-    </svg>
-  );
-}
-
 /**
- * Bingkai foto. Bila `media.src` kosong, tampil plat bernada hangat dengan siluet patung
- * sebagai penanda posisi foto asli.
+ * Bingkai foto tanpa caption maupun ornamen siluet vektor.
+ * Prioritas pemuatan mengikuti pedoman LCP: `fetchPriority="high"` hanya untuk foto hero utama,
+ * dan `loading="lazy"` (tanpa atribut fetchpriority) untuk foto di bawah lipatan layar.
  */
-export function Plate({ media, shape = 'niche', dark = false, className, figure = true, sizes, priority = false }) {
-  const shapeClass = shape === 'niche' ? 'rounded-card' : 'rounded-[16px]';
-  // Foto dicari di public/media/. Bila belum ada (atau gagal dimuat), tampil plat pengganti.
+export function Plate({ media, dark = false, className, sizes, priority = false }) {
   const [failed, setFailed] = useState(false);
   const showPhoto = Boolean(media?.src) && !failed;
   return (
-    <figure className={cx('group relative isolate overflow-hidden', shapeClass, className)}>
-      {/* Plat selalu ada di bawah, jadi tidak ada area kosong selama foto dimuat. */}
-      <div
-        className={cx('plate-zoom grain absolute inset-0', dark ? 'plate-dark' : 'plate')}
-        role={showPhoto ? undefined : 'img'}
-        aria-label={showPhoto ? undefined : media?.alt}
-        aria-hidden={showPhoto ? true : undefined}
-      >
-        {figure && <NicheFigure dark={dark} />}
-      </div>
+    <div
+      className={cx(
+        'group relative isolate overflow-hidden rounded-shell',
+        dark ? 'plate-fallback-dark' : 'plate-fallback',
+        className,
+      )}
+      role={showPhoto ? undefined : 'img'}
+      aria-label={showPhoto ? undefined : media?.alt}
+    >
       {showPhoto && (
         <img
           src={media.src}
           alt={media.alt}
+          width={media.width || 1200}
+          height={media.height || 900}
           sizes={sizes}
-          loading={priority ? 'eager' : 'lazy'}
+          loading={priority ? undefined : 'lazy'}
           fetchPriority={priority ? 'high' : undefined}
           decoding="async"
           onError={() => setFailed(true)}
-          className="plate-zoom absolute inset-0 size-full object-cover"
+          className="photo-zoom absolute inset-0 size-full object-cover"
         />
       )}
-      {media?.caption && (
-        <figcaption
-          className={cx(
-            'absolute bottom-3 left-3 z-10 rounded-chip px-2.5 py-1 text-xs backdrop-blur-sm',
-            dark ? 'bg-black/35 text-alabaster' : 'bg-paper/80 text-ink-soft',
-          )}
-        >
-          {media.caption}
-        </figcaption>
-      )}
-    </figure>
+    </div>
   );
 }
 
-
 const BTN_BASE =
-  'btn-press inline-flex min-h-12 items-center justify-center gap-2.5 rounded-ctl px-6 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-3';
+  'btn-press inline-flex min-h-12 items-center justify-center gap-2.5 rounded-ctl px-6 text-[14px] font-medium tracking-[0.005em] focus-visible:outline-2 focus-visible:outline-offset-3';
 
 export const btn = {
-  /** Aksi utama: isian gradasi emas, teks teal gelap (kontras 5,4:1 di titik tergelap). */
-  primary: cx(BTN_BASE, 'gold-fill text-ink shadow-[0_10px_30px_-12px_rgb(184_141_53/0.7),inset_0_1px_0_rgb(255_255_255/0.45)] focus-visible:outline-gold-deep'),
-  dark: cx(BTN_BASE, 'bg-ink text-alabaster hover:bg-night-2 focus-visible:outline-ink'),
-  ghost: cx(BTN_BASE, 'border border-ink/20 text-ink hover:border-ink/45 hover:bg-ink/[0.03] focus-visible:outline-ink'),
-  ghostDark: cx(BTN_BASE, 'border border-alabaster/25 text-alabaster hover:border-gold-soft/60 hover:bg-white/[0.04] focus-visible:outline-gold-soft'),
+  /** Aksi utama di latar terang: tinta cemara padat. */
+  primary: cx(BTN_BASE, 'bg-ink text-alabaster hover:bg-night-2 focus-visible:outline-ink'),
+  /** Aksi utama di latar gelap: kuningan hangat padat. */
+  primaryOnDark: cx(BTN_BASE, 'bg-gold text-ink hover:bg-gold-soft focus-visible:outline-gold-soft'),
+  /** Aksi sekunder di latar terang: garis rambut tipis. */
+  secondary: cx(BTN_BASE, 'border border-ink/25 text-ink hover:border-ink hover:bg-ink hover:text-alabaster focus-visible:outline-ink'),
+  /** Aksi sekunder di latar gelap. */
+  secondaryOnDark: cx(BTN_BASE, 'border border-alabaster/30 text-alabaster hover:border-alabaster hover:bg-alabaster hover:text-ink focus-visible:outline-gold-soft'),
+  /** Tautan teks bergaris bawah dengan panah. */
+  text: 'inline-flex min-h-11 items-center gap-1.5 rounded-chip text-[14px] font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
 };
 
-/** Ikon WhatsApp sederhana (lucide tidak menyediakan logo merek). */
+/** Ikon WhatsApp satu warna yang konsisten dengan ketebalan ikon antarmuka. */
 export function WhatsAppIcon({ className }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true" fill="currentColor">

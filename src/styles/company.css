@@ -1,216 +1,167 @@
-/* Gaya khusus situs perusahaan (halaman "/"). Token warna & font ada di src/index.css (@theme). */
+/* Gaya khusus situs publik Maltajaya ("/"). Token warna & font ada di src/index.css (@theme). */
 
 .site {
+  /* Situs publik memakai sudut lebih bulat daripada sistem internal. */
+  --radius-chip: 9px;
+  --radius-ctl: 16px;
+  --radius-shell: 22px;
+  --radius-card: 26px;
   background-color: var(--color-alabaster);
   color: var(--color-ink);
-  font-feature-settings: "ss01", "cv11";
+  caret-color: var(--color-bronze);
+  font-feature-settings: "kern" 1, "liga" 1;
 }
 
 .site ::selection {
-  background: rgb(212 163 34 / 0.28);
+  background: rgb(207 166 73 / 0.28);
+  color: var(--color-ink);
 }
 
-/* Judul editorial: serif dengan optical size besar, tracking rapat. */
-.display {
-  font-family: var(--font-serif);
-  font-variation-settings: "opsz" 72;
-  font-weight: 380;
-  letter-spacing: -0.022em;
-  line-height: 1.02;
+/* Tipografi: grotesk ringan berukuran besar, rapat, tanpa serif. */
+.site {
+  font-family: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
+}
+.display-hero {
+  font-weight: 300;
+  letter-spacing: -0.045em;
+  line-height: 0.98;
   text-wrap: balance;
 }
-.display em {
-  font-style: italic;
-  font-weight: 340;
-  /* Gradasi emas tua: tetap >= 3:1 di atas alabaster untuk teks besar. */
-  background-image: linear-gradient(100deg, #7a560c 0%, #9a6f12 55%, #8a6310 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  padding-right: 0.06em;
-}
-.display-dark em,
-.gold-text {
-  background-image: linear-gradient(100deg, #c9a046 0%, #f1da76 55%, #d9b450 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
 
-/* ── Sistem gradasi (mengikuti Logo Guideline: teal gelap + emas) ── */
-.gold-fill {
-  background-image: linear-gradient(100deg, #b88d35 0%, #d9b450 38%, #f1da76 62%, #d9b450 82%, #b88d35 100%);
-  background-size: 220% 100%;
-  background-position: 0% 0;
-  transition: background-position 700ms var(--ease-out-quint);
-}
-.gold-fill:hover {
-  background-position: 100% 0;
-}
-.gold-rule {
-  background-image: linear-gradient(90deg, transparent, #b88d35 15%, #f1da76 50%, #b88d35 85%, transparent);
-}
-.night-mesh {
-  background-color: #0f2227;
-  background-image:
-    radial-gradient(55% 45% at 0% 0%, rgb(217 180 80 / 0.16), transparent 65%),
-    radial-gradient(45% 55% at 100% 100%, rgb(62 120 122 / 0.32), transparent 65%),
-    linear-gradient(180deg, #132a30 0%, #0f2227 100%);
-}
-.gold-mesh {
-  background-color: #0f2227;
-  background-image:
-    radial-gradient(40% 70% at 92% 8%, rgb(241 218 118 / 0.42), transparent 62%),
-    radial-gradient(38% 60% at 70% 100%, rgb(184 141 53 / 0.38), transparent 64%),
-    radial-gradient(50% 70% at 0% 50%, rgb(39 84 90 / 0.65), transparent 70%),
-    linear-gradient(120deg, #0f2227 0%, #15313a 100%);
-}
-/* Cahaya lembut di belakang elemen (hero). */
-.aura {
-  background:
-    radial-gradient(closest-side, rgb(241 218 118 / 0.55), rgb(217 180 80 / 0.18) 55%, transparent),
-    radial-gradient(closest-side at 70% 70%, rgb(62 120 122 / 0.16), transparent);
-  filter: blur(40px);
-}
-.hero-wash {
-  background-image:
-    radial-gradient(60% 55% at 85% 0%, rgb(241 218 118 / 0.28), transparent 70%),
-    radial-gradient(45% 45% at 0% 30%, rgb(62 120 122 / 0.08), transparent 70%);
+.display {
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  text-wrap: balance;
 }
 
 .prose-site {
+  max-width: 64ch;
   text-wrap: pretty;
 }
 
-
-/* Plat pengganti foto: gradasi cahaya lampu sorot + butiran halus. */
-.plate {
-  background-color: #d9cfbf;
-  background-image:
-    radial-gradient(70% 55% at 50% 18%, rgb(255 250 240 / 0.75), transparent 70%),
-    radial-gradient(90% 70% at 50% 110%, rgb(60 45 30 / 0.35), transparent 70%),
-    linear-gradient(180deg, #e7dfd1 0%, #cdbfa9 100%);
-}
-.plate-dark {
-  background-color: #17323a;
-  background-image:
-    radial-gradient(60% 50% at 50% 18%, rgb(241 218 118 / 0.22), transparent 70%),
-    linear-gradient(180deg, #1b3a43 0%, #0f2227 100%);
-}
-.grain::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.22;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.24 0 0 0 0 0.17 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+/* Permukaan datar sesuai material dunia kerajinan (kertas tulang, batu kapur, cemara gelap). */
+.surface-night {
+  background-color: var(--color-night);
+  color: var(--color-alabaster);
 }
 
-/* Motif batik sederhana untuk contoh warna "Batik tulis". */
+/* Bingkai pengganti apabila foto gagal dimuat: bidang solid tenang tanpa noise SVG. */
+.plate-fallback {
+  background-color: var(--color-parchment);
+}
+.plate-fallback-dark {
+  background-color: var(--color-night-2);
+}
+
+/* Motif batik geometris untuk sampel warna "Batik tulis". */
 .swatch-batik {
-  background-color: #6b3f1f;
+  background-color: #5e371b;
   background-image:
-    radial-gradient(circle at 25% 25%, #d9b77a 0 14%, transparent 15%),
-    radial-gradient(circle at 75% 75%, #d9b77a 0 14%, transparent 15%),
-    radial-gradient(circle at 75% 25%, #2b1a0e 0 9%, transparent 10%),
-    radial-gradient(circle at 25% 75%, #2b1a0e 0 9%, transparent 10%);
-  background-size: 12px 12px;
+    radial-gradient(circle at 25% 25%, #d6b272 0 14%, transparent 15%),
+    radial-gradient(circle at 75% 75%, #d6b272 0 14%, transparent 15%),
+    radial-gradient(circle at 75% 25%, #26170c 0 9%, transparent 10%),
+    radial-gradient(circle at 25% 75%, #26170c 0 9%, transparent 10%);
+  background-size: 14px 14px;
 }
 
-/* Muncul saat masuk layar. Konten tetap terlihat bila gerak dikurangi. */
+/* Satu gerak masuk halus dari posisi terlihat (tanpa menyembunyikan teks/foto LCP di opacity 0). */
 @media (prefers-reduced-motion: no-preference) {
-  .reveal {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0);
-    transition:
-      opacity 900ms var(--ease-out-quint),
-      transform 900ms var(--ease-out-quint);
-    transition-delay: var(--reveal-delay, 0ms);
+  .hero-enter {
+    animation: hero-settle 460ms var(--ease-out-quint) both;
   }
-  .reveal[data-in] {
-    opacity: 1;
+
+  .photo-zoom {
+    transition: transform 700ms var(--ease-out-quint);
+  }
+  .group:hover .photo-zoom {
+    transform: scale(1.024);
+  }
+}
+
+@keyframes hero-settle {
+  from {
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
     transform: none;
   }
-
-  .plate-zoom {
-    transition: transform 1400ms var(--ease-out-quint);
-  }
-  .group:hover .plate-zoom {
-    transform: scale(1.035);
-  }
 }
 
-/* Tombol: tekan sedikit mengecil agar terasa responsif. */
+/* Umpan balik fisik tombol dan tautan */
+.site {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .btn-press {
   transition:
     transform 160ms var(--ease-out-quint),
     background-color 200ms ease,
+    border-color 200ms ease,
     color 200ms ease,
-    border-color 200ms ease;
+    box-shadow 200ms ease;
 }
+
 @media (prefers-reduced-motion: no-preference) {
   .btn-press:active {
     transform: scale(0.97);
+    transition-duration: 80ms;
+  }
+}
+
+/* Ikon panah ikut "menunjuk" saat tombol/tautan induknya di-hover. */
+.site :is(a, button) > svg.lucide {
+  transition: transform 260ms var(--ease-out-quint);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .site :is(a, button):hover > svg.lucide-arrow-right {
+    transform: translateX(3px);
+  }
+  .site :is(a, button):hover > svg.lucide-arrow-up-right {
+    transform: translate(2px, -2px);
+  }
+  .site :is(a, button):hover > svg.lucide-arrow-down {
+    transform: translateY(2px);
   }
 }
 
 .link-underline {
-  background-image: linear-gradient(currentColor, currentColor);
-  background-size: 0% 1px;
-  background-position: 0 100%;
-  background-repeat: no-repeat;
-  transition: background-size 400ms var(--ease-out-quint);
+  text-decoration-line: underline;
+  text-decoration-color: rgb(125 89 13 / 0.35);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+  transition:
+    text-decoration-color 220ms ease,
+    text-underline-offset 220ms var(--ease-out-quint),
+    color 200ms ease;
 }
 .link-underline:hover,
-.link-underline:focus-visible {
-  background-size: 100% 1px;
+.link-underline:focus-visible,
+:is(a, button):hover > .link-underline,
+:is(a, button):focus-visible > .link-underline {
+  text-decoration-color: currentColor;
+  text-underline-offset: 0.3em;
 }
 
-/* Akordeon FAQ (details/summary native). */
-.faq summary::-webkit-details-marker {
-  display: none;
-}
-.faq summary {
-  list-style: none;
-}
-.faq-icon {
-  transition: transform 300ms var(--ease-out-quint);
-}
-.faq[open] .faq-icon {
-  transform: rotate(45deg);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .faq::details-content {
-    block-size: 0;
-    overflow: clip;
-    transition:
-      block-size 400ms var(--ease-out-quint),
-      content-visibility 400ms allow-discrete;
-  }
-  .faq[open]::details-content {
-    block-size: auto;
-  }
-  .faq {
-    interpolate-size: allow-keywords;
-  }
+/* Fokus keyboard muncul halus, bukan meloncat. */
+.site :is(a, button, summary, input):focus-visible {
+  transition: outline-offset 160ms var(--ease-out-quint);
 }
 
-/* Panel tab audiens: masuk lembut saat berganti. */
-@media (prefers-reduced-motion: no-preference) {
-  .tab-panel-enter {
-    animation: tab-in 520ms var(--ease-out-quint) both;
-  }
-  .tab-indicator {
-    transition:
-      transform 420ms var(--ease-out-quint),
-      width 420ms var(--ease-out-quint);
+/* Konten bagian muncul halus saat digulir (progressive enhancement: tanpa dukungan, konten tetap tampil). */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .site main section:not(:first-child) :is(h2, .reveal-item) {
+      animation: section-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
   }
 }
-@keyframes tab-in {
+@keyframes section-rise {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    transform: translate3d(0, 14px, 0);
   }
   to {
     opacity: 1;
@@ -218,14 +169,63 @@
   }
 }
 
-/* Widget chat publik */
+/* Akordeon FAQ berbasis <details name="..."> native */
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary {
+  list-style: none;
+}
+.faq-icon {
+  transition: transform 260ms var(--ease-out-quint);
+}
+.faq[open] .faq-icon {
+  transform: rotate(45deg);
+}
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    .faq {
+      interpolate-size: allow-keywords;
+    }
+    .faq::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition:
+        block-size 320ms var(--ease-out-quint),
+        content-visibility 320ms;
+      transition-behavior: allow-discrete;
+    }
+    .faq[open]::details-content {
+      block-size: auto;
+    }
+  }
+}
+
+/* Transisi panel sampel material */
+@media (prefers-reduced-motion: no-preference) {
+  .specimen-swap {
+    animation: specimen-fade 280ms var(--ease-out-quint) both;
+  }
+}
+@keyframes specimen-fade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Panel asisten katalog publik */
 .chat-panel {
   transform-origin: bottom right;
   opacity: 0;
-  transform: translate3d(0, 10px, 0) scale(0.97);
+  transform: translate3d(0, 8px, 0) scale(0.985);
   transition:
-    opacity 200ms var(--ease-out-quint),
-    transform 260ms var(--ease-out-quint);
+    opacity 180ms var(--ease-out-quint),
+    transform 220ms var(--ease-out-quint);
 }
 .chat-panel[data-open] {
   opacity: 1;
@@ -234,12 +234,19 @@
 @media (prefers-reduced-motion: reduce) {
   .chat-panel {
     transform: none;
-    transition: opacity 120ms linear;
+    transition: opacity 100ms linear;
   }
 }
+
+.chat-elevation {
+  box-shadow:
+    0 18px 42px -16px rgb(15 34 39 / 0.24),
+    0 4px 12px -4px rgb(15 34 39 / 0.1);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .chat-msg-in {
-    animation: tab-in 360ms var(--ease-out-quint) both;
+    animation: specimen-fade 260ms var(--ease-out-quint) both;
   }
   .typing-dot {
     animation: typing 1.2s ease-in-out infinite;
@@ -251,6 +258,7 @@
     animation-delay: 0.3s;
   }
 }
+
 @keyframes typing {
   0%,
   80%,
@@ -264,20 +272,108 @@
   }
 }
 
-/* Navigasi melayang: transisi bentuk dari bar penuh ke pil. */
+.launcher-elevation {
+  box-shadow: 0 10px 26px -8px rgb(15 34 39 / 0.34);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 240ms var(--ease-out-quint),
+    transform 240ms var(--ease-out-quint);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .launcher-elevation:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 32px -10px rgb(15 34 39 / 0.4);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .launcher-elevation:active {
+    transform: scale(0.96);
+    transition-duration: 80ms;
+  }
+}
+
+/* Modal sistem internal: latar memudar, panel naik sedikit. */
+@media (prefers-reduced-motion: no-preference) {
+  .modal-in {
+    animation: modal-rise 240ms var(--ease-out-quint) both;
+  }
+  .overlay-in {
+    animation: overlay-fade 200ms ease both;
+  }
+}
+@keyframes modal-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes overlay-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drawer-in {
+    animation: drawer-slide 280ms var(--ease-out-quint) both;
+  }
+}
+@keyframes drawer-slide {
+  from {
+    transform: translate3d(-24px, 0, 0);
+    opacity: 0.6;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Bayangan lembut bernada hangat pengganti garis tepi. */
+.shadow-soft {
+  box-shadow:
+    0 1px 2px rgb(122 86 12 / 0.05),
+    0 10px 30px -16px rgb(15 34 39 / 0.18);
+}
+.lift {
+  transition:
+    transform 280ms var(--ease-out-quint),
+    box-shadow 280ms var(--ease-out-quint);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .lift:hover {
+    transform: translateY(-3px);
+    box-shadow:
+      0 2px 4px rgb(122 86 12 / 0.06),
+      0 18px 40px -18px rgb(15 34 39 / 0.26);
+  }
+}
+
+/* Navbar: transisi dari penuh ke panel melayang. */
 .nav-shell {
   transition:
-    max-width 700ms var(--ease-out-quint),
-    height 500ms var(--ease-out-quint),
-    margin-top 500ms var(--ease-out-quint),
-    padding 500ms var(--ease-out-quint),
-    border-radius 700ms var(--ease-out-quint),
-    background-color 400ms ease,
-    border-color 400ms ease,
-    box-shadow 500ms ease;
+    max-width 420ms var(--ease-out-quint),
+    height 320ms var(--ease-out-quint),
+    margin 320ms var(--ease-out-quint),
+    padding 320ms var(--ease-out-quint),
+    background-color 260ms ease,
+    box-shadow 320ms ease;
+}
+.nav-floating {
+  box-shadow:
+    0 1px 2px rgb(122 86 12 / 0.06),
+    0 14px 36px -18px rgb(15 34 39 / 0.28);
 }
 .nav-logo {
-  transition: height 500ms var(--ease-out-quint);
+  transition: height 320ms var(--ease-out-quint);
 }
 @media (prefers-reduced-motion: reduce) {
   .nav-shell,
@@ -285,47 +381,93 @@
     transition: none;
   }
 }
-
-/* Bayangan hangat: rona perunggu + sedikit teal, bukan hitam. */
-.shadow-warm {
-  box-shadow:
-    0 1px 2px rgb(122 86 12 / 0.06),
-    0 10px 28px -14px rgb(122 86 12 / 0.2),
-    0 28px 56px -34px rgb(15 34 39 / 0.14);
-  transition:
-    box-shadow 500ms var(--ease-out-quint),
-    transform 500ms var(--ease-out-quint);
-}
-.shadow-warm:hover {
-  box-shadow:
-    0 1px 2px rgb(122 86 12 / 0.07),
-    0 16px 36px -14px rgb(122 86 12 / 0.26),
-    0 38px 70px -36px rgb(15 34 39 / 0.18);
-}
 @media (prefers-reduced-motion: no-preference) {
-  .shadow-warm:hover {
-    transform: translateY(-3px);
+  .drawer-down {
+    animation: specimen-fade 240ms var(--ease-out-quint) both;
   }
 }
-.shadow-float {
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.6) inset,
-    0 2px 6px rgb(122 86 12 / 0.06),
-    0 22px 50px -24px rgb(122 86 12 / 0.28),
-    0 30px 70px -40px rgb(15 34 39 / 0.25);
+
+/* Bidang bernada: sedikit lebih gelap dari latar (bukan kartu putih),
+   dengan sorot tipis di tepi atas agar terasa seperti kertas tebal. */
+.surface {
+  background-color: rgb(125 89 13 / 0.055);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+.surface.lift {
+  transition:
+    transform 280ms var(--ease-out-quint),
+    background-color 280ms ease;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .surface.lift:hover {
+    transform: translateY(-2px);
+    background-color: rgb(125 89 13 / 0.09);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5);
+  }
 }
 
-/* Tombol chat melayang: tanpa garis sorot, bayangan berganti sesuai latar di bawahnya. */
-.launcher-shadow {
-  box-shadow:
-    0 2px 6px rgb(15 34 39 / 0.14),
-    0 18px 40px -16px rgb(15 34 39 / 0.45);
-  transition:
-    box-shadow 400ms var(--ease-out-quint),
-    background-color 200ms ease;
+/* Foto hero: perbesaran pelan saat halaman dibuka. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-media {
+    animation: hero-settle 1600ms var(--ease-out-quint) both;
+  }
 }
-.launcher-shadow[data-on-dark] {
+@keyframes hero-settle {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* Baris indeks katalog: latar tipis dan panah terisi saat diarahkan. */
+.index-row {
+  transition: background-color 280ms ease, padding 320ms var(--ease-out-quint);
+}
+.index-arrow {
+  transition: background-color 260ms ease, color 260ms ease, border-color 260ms ease, transform 320ms var(--ease-out-quint);
+}
+@media (hover: hover) and (pointer: fine) {
+  .index-row:hover {
+    background-color: rgb(15 34 39 / 0.03);
+  }
+  .index-row:hover .index-arrow {
+    background-color: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-alabaster);
+    transform: rotate(45deg);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .index-row:hover {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drawer-up {
+    animation: drawer-rise 260ms var(--ease-out-quint) both;
+  }
+}
+@keyframes drawer-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Navigasi bawah: kaca buram tembus pandang, terbaca di latar terang maupun gelap. */
+.nav-frost {
+  background-color: rgb(236 232 224 / 0.55);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
   box-shadow:
-    0 4px 14px rgb(241 218 118 / 0.12),
-    0 18px 44px -12px rgb(217 180 80 / 0.35);
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 10px 30px -18px rgb(10 24 27 / 0.4);
 }

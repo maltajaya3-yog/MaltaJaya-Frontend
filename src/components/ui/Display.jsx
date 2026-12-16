@@ -1,18 +1,19 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, CircleAlert, CircleCheck, Info, RefreshCw, TriangleAlert, WifiOff } from 'lucide-react';
 import { cx } from '../../lib/cx';
 import { Button } from './Button';
+import { Skeleton, Spinner } from './Spinner';
 
 /** `back`: { to, label } -> tautan kembali kecil di kiri, tepat di bawah judul. */
 export function PageHeader({ title, description, actions, back }) {
   return (
-    <div className="mb-6 flex flex-col gap-3 border-b border-slate-200/80 pb-5 sm:flex-row sm:items-end sm:justify-between print:hidden">
+    <div className="mb-6 flex flex-col gap-3 pb-1 sm:flex-row sm:items-end sm:justify-between print:hidden">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
+        <h1 className="display text-[clamp(1.75rem,2.6vw,2.25rem)] text-ink">{title}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-slate-500">{description}</p>}
         {back && (
-          <Link to={back.to} className="mt-2 inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-brand-700">
-            <ArrowLeft className="size-4" aria-hidden="true" /> {back.label}
+          <Link to={back.to} className="group mt-2 inline-flex items-center gap-1.5 text-sm text-slate-600 transition-colors hover:text-ink">
+            <ArrowLeft className="size-4 transition-transform duration-200 group-hover:-translate-x-0.5" aria-hidden="true" /> {back.label}
           </Link>
         )}
       </div>
@@ -25,7 +26,7 @@ export function Card({ title, actions, className, bodyClassName, children }) {
   return (
     <section className={cx('card', className)}>
       {(title || actions) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-2">
           {title && <h2 className="text-sm font-semibold text-slate-800">{title}</h2>}
           {actions}
         </div>
@@ -36,7 +37,7 @@ export function Card({ title, actions, className, bodyClassName, children }) {
 }
 
 const STAT_ICON_TONES = {
-  default: 'bg-brand-50 text-brand-700',
+  default: 'bg-gold-soft/25 text-bronze',
   danger: 'bg-red-50 text-red-600',
   success: 'bg-emerald-50 text-emerald-600',
   warning: 'bg-amber-50 text-amber-700',
@@ -53,7 +54,7 @@ export function StatCard({ label, value, note, tone = 'default', icon: Icon, tre
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs font-medium text-slate-500">{label}</p>
         {Icon && (
-          <span className={cx('hidden size-8 shrink-0 items-center justify-center rounded-lg sm:flex', STAT_ICON_TONES[tone] ?? STAT_ICON_TONES.default)} aria-hidden="true">
+          <span className={cx('hidden size-8 shrink-0 items-center justify-center rounded-ctl sm:flex', STAT_ICON_TONES[tone] ?? STAT_ICON_TONES.default)} aria-hidden="true">
             <Icon className="size-4" />
           </span>
         )}
@@ -80,7 +81,7 @@ export function StatCard({ label, value, note, tone = 'default', icon: Icon, tre
   );
   if (to) {
     return (
-      <Link to={to} className="card block px-4 py-4 sm:px-5 transition-colors hover:border-brand-300 focus-visible:border-brand-400">
+      <Link to={to} className="card block px-4 py-4 transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgb(122_86_12/0.06),0_18px_40px_-18px_rgb(15_34_39/0.26)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink motion-reduce:hover:translate-y-0 sm:px-5">
         {body}
       </Link>
     );
@@ -90,7 +91,7 @@ export function StatCard({ label, value, note, tone = 'default', icon: Icon, tre
 
 /** Bagian bawah kartu tabel: tempat pagination, dipisah garis tipis. */
 export function CardFooter({ children }) {
-  return <div className="border-t border-slate-100 px-5 py-3">{children}</div>;
+  return <div className="px-5 py-3">{children}</div>;
 }
 
 const BADGE_TONES = {
@@ -104,29 +105,56 @@ const BADGE_TONES = {
 
 export function Badge({ tone = 'neutral', children }) {
   return (
-    <span className={cx('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-transparent ring-inset', BADGE_TONES[tone])}>
+    <span className={cx('inline-flex items-center rounded-chip px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-transparent ring-inset', BADGE_TONES[tone])}>
       {children}
     </span>
   );
 }
 
-export function Loading({ label = 'Memuat data…' }) {
+const SKELETON_WIDTHS = ['w-full', 'w-11/12', 'w-4/5', 'w-full', 'w-3/4', 'w-5/6'];
+
+/** Status memuat: pemutar kecil + kerangka baris, bukan sekadar teks "Memuat". */
+export function Loading({ label = 'Memuat data…', rows = 4 }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500" role="status">
-      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-      {label}
+    <div className="mj-fade-up px-1 py-6" role="status" aria-live="polite">
+      <div className="flex items-center gap-2.5 text-sm text-slate-500">
+        <Spinner className="size-4 text-bronze" />
+        <span>{label}</span>
+      </div>
+      <div className="mt-5 space-y-2.5" aria-hidden="true">
+        {Array.from({ length: rows }, (_, i) => (
+          <Skeleton key={i} className={cx('h-10', SKELETON_WIDTHS[i % SKELETON_WIDTHS.length])} />
+        ))}
+      </div>
     </div>
   );
 }
 
-export function ErrorState({ error, onRetry }) {
+function isNetworkError(error) {
+  const msg = String(error?.message || '').toLowerCase();
+  return error?.status === 0 || error?.name === 'TypeError' || msg.includes('fetch') || msg.includes('network') || msg.includes('jaringan');
+}
+
+/** Status galat: ikon bernada, judul jelas, penjelasan, dan tombol coba lagi. */
+export function ErrorState({ error, onRetry, title }) {
+  const offline = isNetworkError(error);
+  const Icon = offline ? WifiOff : TriangleAlert;
   return (
-    <div className="flex flex-col items-center gap-3 py-12 text-center" role="alert">
-      <CircleAlert className="size-6 text-red-500" aria-hidden="true" />
-      <p className="text-sm text-slate-700">{error?.message || 'Gagal memuat data.'}</p>
+    <div className="mj-fade-up mx-auto flex max-w-md flex-col items-center px-4 py-14 text-center" role="alert">
+      <div className="mb-5 flex size-14 items-center justify-center rounded-card bg-red-50 text-red-700">
+        <Icon className="size-6" aria-hidden="true" />
+      </div>
+      <p className="display text-[1.5rem] text-ink">
+        {title || (offline ? 'Tidak dapat terhubung ke server' : 'Data belum bisa dimuat')}
+      </p>
+      <p className="mt-2 text-sm leading-relaxed text-slate-500">
+        {offline
+          ? 'Periksa koneksi internet atau pastikan server sistem sedang berjalan, lalu coba lagi.'
+          : error?.message || 'Terjadi kesalahan saat mengambil data.'}
+      </p>
       {onRetry && (
-        <Button variant="secondary" size="sm" onClick={onRetry}>
-          <RefreshCw className="size-3.5" aria-hidden="true" /> Coba lagi
+        <Button variant="secondary" className="mt-6" onClick={onRetry}>
+          <RefreshCw className="size-4" aria-hidden="true" /> Coba lagi
         </Button>
       )}
     </div>
@@ -135,15 +163,15 @@ export function ErrorState({ error, onRetry }) {
 
 export function EmptyState({ title, description, action, icon: Icon }) {
   return (
-    <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
+    <div className="mj-fade-up flex flex-col items-center px-4 py-12 text-center">
       {Icon && (
-        <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+        <div className="mb-4 flex size-14 items-center justify-center rounded-card bg-gold-soft/25 text-bronze">
           <Icon className="size-6" aria-hidden="true" />
         </div>
       )}
-      <p className="text-sm font-medium text-slate-700">{title}</p>
-      {description && <p className="max-w-sm text-sm text-slate-500">{description}</p>}
-      {action && <div className="mt-3">{action}</div>}
+      <p className="text-[17px] font-medium tracking-[-0.01em] text-ink">{title}</p>
+      {description && <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-slate-500">{description}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
@@ -157,7 +185,7 @@ export function AsyncContent({ resource, children }) {
 
 export function Tabs({ tabs, value, onChange, label }) {
   return (
-    <div role="tablist" aria-label={label} className="mb-5 inline-flex max-w-full gap-1 overflow-x-auto rounded-xl border border-slate-200/80 bg-white p-1 print:hidden">
+    <div role="tablist" aria-label={label} className="mb-5 inline-flex border border-ink/10 max-w-full gap-1 overflow-x-auto rounded-shell bg-card p-1 print:hidden">
       {tabs.map((t) => (
         <button
           key={t.value}
@@ -166,8 +194,8 @@ export function Tabs({ tabs, value, onChange, label }) {
           aria-selected={value === t.value}
           onClick={() => onChange(t.value)}
           className={cx(
-            'rounded-lg px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
-            value === t.value ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+            'btn-press rounded-ctl px-3.5 py-1.5 text-sm font-medium whitespace-nowrap',
+            value === t.value ? 'bg-ink text-alabaster' : 'text-slate-600 hover:bg-ink/[0.05] hover:text-ink',
           )}
         >
           {t.label}
@@ -184,11 +212,27 @@ export function TableWrap({ children }) {
   return <div className="relative overflow-x-auto">{children}</div>;
 }
 
-export function Notice({ tone = 'info', children }) {
-  const cls = {
-    info: 'border-sky-200 bg-sky-50 text-sky-900',
-    warning: 'border-amber-200 bg-amber-50 text-amber-900',
-    danger: 'border-red-200 bg-red-50 text-red-900',
-  }[tone];
-  return <div className={cx('rounded-lg border px-3.5 py-2.5 text-sm', cls)}>{children}</div>;
+const NOTICE = {
+  info: { cls: 'bg-sky-50 text-sky-900', icon: Info, iconCls: 'text-sky-600' },
+  success: { cls: 'bg-emerald-50 text-emerald-900', icon: CircleCheck, iconCls: 'text-emerald-600' },
+  warning: { cls: 'bg-amber-50 text-amber-900', icon: TriangleAlert, iconCls: 'text-amber-700' },
+  danger: { cls: 'bg-red-50 text-red-900', icon: CircleAlert, iconCls: 'text-red-600' },
+};
+
+/** Pemberitahuan sebaris dengan ikon nada; `role="alert"` untuk nada bahaya. */
+export function Notice({ tone = 'info', title, className, children }) {
+  const t = NOTICE[tone] ?? NOTICE.info;
+  const Icon = t.icon;
+  return (
+    <div
+      className={cx('mj-fade-up flex gap-3 rounded-ctl px-4 py-3 text-sm leading-relaxed', t.cls, className)}
+      role={tone === 'danger' ? 'alert' : undefined}
+    >
+      <Icon className={cx('mt-0.5 size-4 shrink-0', t.iconCls)} aria-hidden="true" />
+      <div className="min-w-0">
+        {title && <p className="font-semibold">{title}</p>}
+        <div>{children}</div>
+      </div>
+    </div>
+  );
 }

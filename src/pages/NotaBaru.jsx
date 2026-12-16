@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
+import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import KodeBarangCombobox from '../features/nota/KodeBarangCombobox';
 import { useResource } from '../hooks/useResource';
 import { api } from '../services/api';
@@ -62,7 +64,7 @@ function TokoBaruModal({ onClose, onCreated }) {
       title="Tambah toko rekanan"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" data-cancel onClick={onClose}>
             Batal
           </Button>
           <Button type="submit" form="toko-form" loading={saving}>
@@ -92,6 +94,7 @@ function TokoBaruModal({ onClose, onCreated }) {
 function NotaForm({ patung, tokoAwal }) {
   const { can } = useAuth();
   const toast = useToast();
+  const confirm = useConfirm();
   const navigate = useNavigate();
   const today = todayISO();
 
@@ -129,6 +132,10 @@ function NotaForm({ patung, tokoAwal }) {
   rows.forEach((row) => {
     row.kurang = row.patung?.saldoAwalTerverifikasi ? Math.max(0, quantityByCode.get(row.kodeNorm) - row.patung.stok) : 0;
   });
+  const isiBelumDisimpan =
+    !saving &&
+    (Boolean(tokoId) || Boolean(pelanggan.trim()) || Boolean(catatan.trim()) || lines.some((l) => l.kode.trim() || String(l.qty ?? '').trim()));
+  useLeaveGuard(isiBelumDisimpan);
   const total = rows.reduce((sum, row) => sum + (row.patung?.harga ?? 0) * row.qtyNum, 0);
   const adaKekurangan = rows.some((row) => row.kurang > 0);
   // Kekurangan per barang (baris dengan kode sama dijumlahkan).
@@ -239,13 +246,27 @@ function NotaForm({ patung, tokoAwal }) {
     }
   }
 
-  function onSubmit(e) {
+  async function onSubmit(e) {
     e.preventDefault();
     if (!validate()) {
       toast.error('Periksa kembali isian yang ditandai.');
       return;
     }
-    if (!adaKekurangan && !belumSiap && !saving) submit();
+    if (adaKekurangan || belumSiap || saving) return;
+    const terisi = rows.filter((r) => r.patung && r.qtyNum);
+    const pembeli = tipe === 'toko' ? toko.find((t) => t.id === tokoId)?.nama : cleanText(pelanggan, 80);
+    const ok = await confirm({
+      title: 'Simpan nota ini?',
+      message: 'Setelah disimpan, stok langsung dipotong dan nota tidak bisa dihapus. Pastikan isiannya sudah benar.',
+      details: [
+        ['Pembeli', pembeli || '–'],
+        ['Barang', `${terisi.length} baris · ${angka(terisi.reduce((n, r) => n + r.qtyNum, 0))} pcs`],
+        ['Pembayaran', metode === 'tempo' ? `Tempo ${tempoHari} hari` : 'Tunai'],
+        ['Total', rupiah(total)],
+      ],
+      confirmLabel: 'Simpan & potong stok',
+    });
+    if (ok) submit();
   }
 
   return (
