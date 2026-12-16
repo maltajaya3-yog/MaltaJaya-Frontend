@@ -2,17 +2,19 @@
 // Pemakaian: const confirm = useConfirm(); if (!(await confirm({ title, message, confirmLabel, tone }))) return;
 
 import { useCallback, useContext, useRef, useState } from 'react';
-import { CircleHelp, LogOut, TriangleAlert } from 'lucide-react';
+import { CircleCheck, CircleHelp, LogOut, TriangleAlert } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { cx } from '../lib/cx';
 import { ConfirmContext } from './confirmContextObject';
 
+// Ikon, kotak ikon, dan tombol konfirmasi selalu satu warna supaya artinya terbaca sekilas.
 const TONES = {
   danger: { icon: TriangleAlert, box: 'bg-red-50 text-red-700', button: 'danger' },
-  warning: { icon: TriangleAlert, box: 'bg-amber-50 text-amber-700', button: 'primary' },
+  logout: { icon: LogOut, box: 'bg-red-50 text-red-700', button: 'danger' },
+  warning: { icon: TriangleAlert, box: 'bg-amber-50 text-amber-700', button: 'warning' },
+  success: { icon: CircleCheck, box: 'bg-emerald-50 text-emerald-700', button: 'success' },
   default: { icon: CircleHelp, box: 'bg-ink/[0.06] text-ink', button: 'primary' },
-  logout: { icon: LogOut, box: 'bg-ink/[0.06] text-ink', button: 'primary' },
 };
 
 export function ConfirmProvider({ children }) {

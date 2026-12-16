@@ -58,6 +58,18 @@ src/
   config/roles.js        izin per role (harus selaras dengan src/roles.js di backend)
 ```
 
+### Komponen UI dan Radix UI
+
+`components/ui/` mengikuti pola shadcn/ui: komponen disimpan di repo sendiri dan ditata dengan Tailwind, bukan
+diimpor dari pustaka bergaya jadi. Perilaku yang sulit dibuat dengan benar memakai primitif **Radix UI** yang
+*headless* (tanpa tampilan bawaan), sehingga tampilan tetap mengikuti sistem desain Maltajaya:
+
+| Komponen | Primitif Radix | Yang didapat |
+|---|---|---|
+| `Modal` (termasuk dialog konfirmasi) | `@radix-ui/react-dialog` | Fokus terkunci di dalam dialog, Esc dan klik latar, kunci scroll, dialog bertumpuk, aria |
+| Drawer menu mobile (`AppLayout`) | `@radix-ui/react-dialog` | Sama seperti di atas, fokus kembali ke tombol menu |
+| `Tabs` | `@radix-ui/react-tabs` | Navigasi panah kiri/kanan, Home/End, atribut aria tab |
+
 Memindahkan modul mock ke backend: buat `services/modules/<modul>.js` (lihat `stok.js`), daftarkan di objek `api`
 di `services/api.js`, lalu hapus versi mock-nya. Halaman tidak perlu diubah selama bentuk datanya sama.
 

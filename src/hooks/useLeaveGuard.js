@@ -33,7 +33,7 @@ export function useLeaveGuard(dirty) {
       e.preventDefault();
       e.stopPropagation();
       const ok = await confirm({
-        tone: 'warning',
+        tone: 'danger',
         title: 'Tinggalkan halaman ini?',
         message: 'Isian di halaman ini belum disimpan. Kalau pindah sekarang, isiannya hilang.',
         confirmLabel: 'Tinggalkan',

@@ -237,7 +237,7 @@ export function Employees() {
     if (
       k.aktif &&
       !(await confirm({
-        tone: 'warning',
+        tone: 'danger',
         title: `Nonaktifkan ${k.nama}?`,
         message: 'Karyawan nonaktif tidak muncul di absensi dan tidak ikut dihitung di draf payroll berikutnya. Riwayat lamanya tetap tersimpan.',
         confirmLabel: 'Nonaktifkan',

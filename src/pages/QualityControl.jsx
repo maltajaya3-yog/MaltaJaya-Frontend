@@ -40,7 +40,7 @@ function InspectModal({ batch, onClose, onSaved }) {
     setErrors(errs);
     if (Object.keys(errs).length) return;
     const ok = await confirm({
-      tone: nD > 0 ? 'danger' : 'default',
+      tone: nD > 0 ? 'warning' : 'success',
       title: 'Simpan hasil QC?',
       message: 'Hasil pemeriksaan tidak bisa diubah setelah disimpan.',
       details: [

@@ -2,11 +2,21 @@ import { Link } from 'react-router-dom';
 import { cx } from '../../lib/cx';
 import { Spinner } from './Spinner';
 
+// Warna aksi mengikuti palet situs yang diredam (merah bata, hijau lumut, oker), bukan merah/hijau terang bawaan:
+// - primary  : aksi utama biasa (simpan, tambah). Tetap hitam-tinta supaya warna status punya arti.
+// - danger   : menghapus, membatalkan, keluar, membuang isian. Aksi yang merugikan bila salah klik.
+// - success  : mencatat hal yang menambah/menyelesaikan (pembayaran masuk, simpan nota, QC lolos).
+// - warning  : boleh lanjut tapi menimpa sesuatu (hitung ulang draf). Teks gelap di atas oker agar kontras.
+// - dangerGhost: tombol ikon hapus di tabel; diam abu-abu, baru memerah saat disorot.
+// Seluruh pasangan warna teks/latar di atas lolos kontras WCAG AA (>= 4.5:1).
 const VARIANTS = {
   primary: 'bg-ink text-alabaster hover:bg-night-2 focus-visible:outline-ink',
   secondary: 'border border-ink/20 bg-[#fffdf9] text-ink hover:border-ink/50 hover:bg-paper focus-visible:outline-ink',
-  danger: 'bg-red-700 text-alabaster hover:bg-red-800 focus-visible:outline-red-700',
+  danger: 'bg-red-600 text-alabaster hover:bg-red-700 focus-visible:outline-red-600',
+  success: 'bg-emerald-600 text-alabaster hover:bg-emerald-700 focus-visible:outline-emerald-600',
+  warning: 'bg-amber-400 text-ink hover:bg-amber-300 focus-visible:outline-amber-600',
   ghost: 'text-slate-700 hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-ink',
+  dangerGhost: 'text-slate-500 hover:bg-red-50 hover:text-red-700 focus-visible:outline-red-600',
 };
 
 const SIZES = {

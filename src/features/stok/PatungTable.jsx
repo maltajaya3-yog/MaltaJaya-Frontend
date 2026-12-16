@@ -47,7 +47,7 @@ export function PatungTable({ rows, perm, on }) {
                       <Button variant="ghost" size="sm" onClick={() => on.edit(p)} aria-label={`Ubah ${p.kode}`} title="Ubah data & foto">
                         <Pencil className="size-3.5" aria-hidden="true" />
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => on.remove(p)} aria-label={`Hapus ${p.kode}`} title="Hapus" className="hover:text-red-600">
+                      <Button variant="dangerGhost" size="sm" onClick={() => on.remove(p)} aria-label={`Hapus ${p.kode}`} title="Hapus">
                         <Trash2 className="size-3.5" aria-hidden="true" />
                       </Button>
                     </div>

@@ -1,3 +1,4 @@
+import * as RadixTabs from '@radix-ui/react-tabs';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CircleAlert, CircleCheck, Info, RefreshCw, TriangleAlert, WifiOff } from 'lucide-react';
 import { cx } from '../../lib/cx';
@@ -183,16 +184,15 @@ export function AsyncContent({ resource, children }) {
   return children(resource.data);
 }
 
+// Navigasi panah kiri/kanan, Home/End, dan atribut aria dari Radix Tabs; tampilan tetap milik kita.
 export function Tabs({ tabs, value, onChange, label }) {
   return (
-    <div role="tablist" aria-label={label} className="mb-5 inline-flex border border-ink/10 max-w-full gap-1 overflow-x-auto rounded-shell bg-card p-1 print:hidden">
+    <RadixTabs.Root value={value} onValueChange={onChange} activationMode="manual">
+      <RadixTabs.List aria-label={label} className="mb-5 inline-flex border border-ink/10 max-w-full gap-1 overflow-x-auto rounded-shell bg-card p-1 print:hidden">
       {tabs.map((t) => (
-        <button
+        <RadixTabs.Trigger
           key={t.value}
-          type="button"
-          role="tab"
-          aria-selected={value === t.value}
-          onClick={() => onChange(t.value)}
+          value={t.value}
           className={cx(
             'btn-press rounded-ctl px-3.5 py-1.5 text-sm font-medium whitespace-nowrap',
             value === t.value ? 'bg-ink text-alabaster' : 'text-slate-600 hover:bg-ink/[0.05] hover:text-ink',
@@ -200,9 +200,10 @@ export function Tabs({ tabs, value, onChange, label }) {
         >
           {t.label}
           {t.count !== undefined && <span className={cx('ml-1.5 rounded px-1.5 text-xs tabular-nums', value === t.value ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600')}>{t.count}</span>}
-        </button>
+        </RadixTabs.Trigger>
       ))}
-    </div>
+      </RadixTabs.List>
+    </RadixTabs.Root>
   );
 }
 
