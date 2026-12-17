@@ -7,8 +7,30 @@ import { http } from '../http';
 export const JENIS_KARYAWAN = Object.freeze({
   borongan: 'Perajin borongan',
   harian: 'Karyawan harian',
-  prodo: 'Prodo',
 });
+
+// Bagian per jenis pekerja (permintaan PIC). Disimpan di kolom kelompok (team_group); jenis tetap
+// `borongan` / `harian`, jadi batch produksi, absensi, dan perhitungan gaji tidak berubah.
+export const BAGIAN = Object.freeze({
+  borongan: Object.freeze({ Cetak: 'Borongan Cetak', Prodo: 'Borongan Prodo', Cat: 'Borongan Cat' }),
+  harian: Object.freeze({ Rias: 'Harian Rias', Plastik: 'Harian Plastik' }),
+});
+
+const JENIS_SINGKAT = { borongan: 'Borongan', harian: 'Harian' };
+
+/** Bagian yang cocok dengan kelompok karyawan untuk jenis ini (tanpa beda huruf besar/kecil), atau null. */
+export function bagianKaryawan(jenis, kelompok) {
+  const k = String(kelompok ?? '').trim().toLowerCase();
+  return Object.keys(BAGIAN[jenis] ?? {}).find((b) => b.toLowerCase() === k) ?? null;
+}
+
+/** Label jenis untuk ditampilkan, mis. "Borongan Cetak" atau "Harian Rias". */
+export function labelJenis(karyawan) {
+  const daftar = BAGIAN[karyawan.jenis];
+  if (!daftar) return JENIS_KARYAWAN[karyawan.jenis] ?? karyawan.jenis;
+  const bagian = bagianKaryawan(karyawan.jenis, karyawan.kelompok);
+  return bagian ? daftar[bagian] : `${JENIS_SINGKAT[karyawan.jenis]} (bagian belum diisi)`;
+}
 
 const toKaryawan = (row) => ({
   id: row.id,

@@ -31,9 +31,9 @@ export const PERMISSIONS = Object.freeze({
   'nota.create': [...PENUH, INVENTORY],
   'produksi.view': [...PENUH, INVENTORY, PRODUKSI],
   'kebutuhan.create': [...PENUH, INVENTORY],
-  // Owner & Manajer hanya mengajukan kebutuhan produksi; batch dicatat Produksi dan di-ACC QC.
-  'batch.create': [PRODUKSI],
-  'batch.repair': [PRODUKSI],
+  // Batch dicatat Produksi; Owner & Manajer juga boleh (permintaan PIC). ACC tetap oleh QC.
+  'batch.create': [...PENUH, PRODUKSI],
+  'batch.repair': [...PENUH, PRODUKSI],
   'qc.view': [...PENUH, QC],
   'qc.inspect': [QC],
   'keuangan.view': PENUH,

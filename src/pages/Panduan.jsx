@@ -63,6 +63,14 @@ const PANDUAN = {
   ],
   [ROLES.OWNER_MANAGER]: [
     {
+      judul: 'Produksi',
+      langkah: [
+        'Di menu Produksi, Owner & Manajer bisa mengajukan kebutuhan sekaligus mengerjakannya seperti bagian Produksi.',
+        'Klik "Kerjakan" pada kebutuhan atau "Catat batch" di tab Batch, lalu pilih perajin dan jumlah patung.',
+        'Batch tetap diperiksa QC dulu. Hanya patung yang lolos yang menambah stok dan masuk gaji borongan.',
+      ],
+    },
+    {
       judul: 'Piutang toko',
       langkah: [
         'Menu Transaksi & Piutang menampilkan sisa piutang setiap toko, yang lewat jatuh tempo ditandai merah.',

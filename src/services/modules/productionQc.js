@@ -99,6 +99,41 @@ export const produksiApi = {
     }));
   },
 
+  /**
+   * Riwayat aktivitas menu Produksi (terbaru dulu). `kelompok`: batch | pengajuan; `jenis`: satu jenis kejadian.
+   * Hasil: { rows, total, totalPages }.
+   */
+  async aktivitas({ kelompok = '', jenis = '', dari = '', sampai = '', page = 1, limit = 10 } = {}) {
+    const params = { page, limit };
+    if (kelompok) params.group = kelompok;
+    if (jenis) params.kind = jenis;
+    if (dari) params.from = dari;
+    if (sampai) params.to = sampai;
+    const { items, meta } = await http.get(root + '/activity', { params, withMeta: true });
+    return {
+      rows: items.map((row) => ({
+        id: row.id,
+        kelompok: row.group,
+        jenis: row.kind,
+        waktu: row.at,
+        no: row.ref_code,
+        kebutuhanNo: row.related_code,
+        kode: row.product_sku ?? '',
+        nama: row.product_name ?? 'Produk',
+        ukuran: row.product_size ?? '',
+        qty: row.qty,
+        lolos: row.passed_qty,
+        perbaikan: row.rework_qty,
+        ditolak: row.rejected_qty,
+        perajin: row.employee_name,
+        oleh: row.actor_name ?? '–',
+        catatan: row.notes,
+      })),
+      total: meta?.total ?? items.length,
+      totalPages: Math.max(1, meta?.total_pages ?? 1),
+    };
+  },
+
   /** Kebutuhan produksi. `status`: aktif | menunggu | diproses | selesai | dibatalkan (kosong = semua). */
   async kebutuhan(status) {
     return (await listAll('/production-requirements', status ? { status } : {})).map(toKebutuhan);

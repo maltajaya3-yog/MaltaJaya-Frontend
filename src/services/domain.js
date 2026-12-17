@@ -202,8 +202,10 @@ export function createKebutuhan(db, { tanggal, kode, qty, sumber, ref = null, ol
 
 export function createBatch(db, { tanggal, kode, perajinId, qty, kebutuhanId, oleh }) {
   findPatung(db, kode);
-  const perajin = db.pekerja.find((p) => p.id === perajinId && p.tipe === 'borongan');
-  if (!perajin) throw new ApiError(422, 'Perajin borongan tidak valid.');
+  // Perajin opsional (batch dari Produksi tanpa perajin); kalau diisi harus perajin borongan.
+  if (perajinId && !db.pekerja.some((p) => p.id === perajinId && p.tipe === 'borongan')) {
+    throw new ApiError(422, 'Perajin borongan tidak valid.');
+  }
 
   let kebutuhan = null;
   if (kebutuhanId) {
@@ -219,7 +221,7 @@ export function createBatch(db, { tanggal, kode, perajinId, qty, kebutuhanId, ol
     no: currentNo(db, 'batch', 'PR'),
     tanggal,
     kode,
-    perajinId,
+    perajinId: perajinId || null,
     qty,
     menungguQc: qty,
     perbaikan: 0,

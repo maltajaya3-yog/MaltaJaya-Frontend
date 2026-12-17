@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Hammer, Plus, Wrench, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { ROLES } from '../config/roles';
 import { useResource } from '../hooks/useResource';
 import { useLocalPage } from '../hooks/usePaged';
 import { api } from '../services/api';
@@ -11,6 +12,7 @@ import { todayISO } from '../lib/date';
 import { cleanText, isIntInRange } from '../lib/validate';
 import { AsyncContent, Button, Card, EmptyState, Field, Input, invalidProps, Modal, PageHeader, Select, TablePager, TableWrap, Tabs } from '../components/ui';
 import { BatchStatus, KebutuhanStatus } from '../components/StatusBadge';
+import { RiwayatProduksi } from '../features/produksi/RiwayatProduksi';
 
 function KebutuhanModal({ patung, onClose, onSaved }) {
   const toast = useToast();
@@ -133,26 +135,25 @@ function BatalKebutuhanModal({ kebutuhan, onClose, onSaved }) {
   );
 }
 
-function BatchModal({ patung, perajin, kebutuhan = null, onClose, onSaved }) {
+function BatchModal({ patung, perajin, pilihPerajin, kebutuhan = null, onClose, onSaved }) {
   const toast = useToast();
   const sisa = kebutuhan ? Math.max(0, kebutuhan.qty - kebutuhan.dibuat) : 0;
   const [form, setForm] = useState({ productId: kebutuhan?.productId ?? '', qty: kebutuhan ? String(sisa || 1) : '', perajinId: '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const canSubmit = patung.length > 0 && perajin.length > 0;
-  const missing = !patung.length ? 'Tambahkan produk aktif terlebih dahulu.' : 'Belum ada perajin borongan aktif.';
+  const canSubmit = patung.length > 0;
+  const missing = 'Tambahkan produk aktif terlebih dahulu.';
 
   async function onSubmit(e) {
     e.preventDefault();
     const errs = {};
     if (!form.productId) errs.productId = 'Pilih patung.';
-    if (!form.perajinId) errs.perajinId = 'Pilih perajin.';
     if (!isIntInRange(form.qty, 1, 1000)) errs.qty = 'Isi jumlah 1–1000.';
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
-      await toast.promise(api.produksi.createBatch({ ...form, qty: Number(form.qty), kebutuhanId: kebutuhan?.id ?? null }), {
+      await toast.promise(api.produksi.createBatch({ ...form, perajinId: form.perajinId || null, qty: Number(form.qty), kebutuhanId: kebutuhan?.id ?? null }), {
         loading: 'Mencatat batch produksi…',
         success: (b) => `Batch ${b.no} dicatat dan masuk antrean QC.`,
       });
@@ -199,16 +200,18 @@ function BatchModal({ patung, perajin, kebutuhan = null, onClose, onSaved }) {
             ))}
           </Select>
         </Field>
-        <Field label="Perajin" htmlFor="b-perajin" error={errors.perajinId} required hint="Jumlah lolos QC menjadi dasar gaji borongan perajin ini.">
-          <Select id="b-perajin" value={form.perajinId} onChange={(e) => setForm({ ...form, perajinId: e.target.value })} {...invalidProps('b-perajin', errors.perajinId)}>
-            <option value="">Pilih perajin…</option>
-            {perajin.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.nama} · {w.kode}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {pilihPerajin && (
+          <Field label="Perajin (opsional)" htmlFor="b-perajin" hint="Jumlah lolos QC menjadi dasar gaji borongan perajin ini.">
+            <Select id="b-perajin" value={form.perajinId} onChange={(e) => setForm({ ...form, perajinId: e.target.value })}>
+              <option value="">Tanpa perajin</option>
+              {perajin.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.nama} · {w.kode}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <Field label="Jumlah patung" htmlFor="b-qty" error={errors.qty} required>
           <Input id="b-qty" type="number" inputMode="numeric" min={1} value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} {...invalidProps('b-qty', errors.qty)} />
         </Field>
@@ -459,8 +462,10 @@ export default function Produksi() {
   const [modal, setModal] = useState(null);
   const canCreate = can('batch.create');
   const canRequest = can('kebutuhan.create');
+  // Produksi mengirim batch ke QC tanpa mencantumkan perajin borongan; Owner & Manajer masih boleh memilih.
+  const pilihPerajin = canCreate && user.role !== ROLES.PRODUKSI;
   const production = useResource(
-    () => Promise.all([api.produksi.batches(), canCreate ? api.patung.list() : [], canCreate ? api.produksi.perajin() : []]),
+    () => Promise.all([api.produksi.batches(), canCreate ? api.patung.list() : [], pilihPerajin ? api.produksi.perajin() : []]),
     [user.role],
   );
   const needs = useResource(
@@ -469,7 +474,7 @@ export default function Produksi() {
         ? Promise.all([
             api.produksi.kebutuhan(filter),
             canRequest || canCreate ? api.patung.list() : [],
-            canCreate ? api.produksi.perajin() : [],
+            pilihPerajin ? api.produksi.perajin() : [],
           ])
         : Promise.resolve(null),
     [tab, filter, user.role],
@@ -502,9 +507,12 @@ export default function Produksi() {
         tabs={[
           { value: 'batch', label: 'Batch produksi' },
           { value: 'kebutuhan', label: 'Kebutuhan produksi' },
+          { value: 'riwayat', label: 'Riwayat' },
         ]}
       />
-      {tab === 'batch' ? (
+      {tab === 'riwayat' ? (
+        <RiwayatProduksi />
+      ) : tab === 'batch' ? (
         <AsyncContent resource={production}>
           {([batches, patung, perajin]) => (
             <>
@@ -516,7 +524,7 @@ export default function Produksi() {
                 onRepair={(batch) => setModal({ type: 'repair', batch })}
               />
               {modal?.type === 'batch' && (
-                <BatchModal patung={patung} perajin={perajin} onClose={close} onSaved={() => saved(production.reload)} />
+                <BatchModal patung={patung} perajin={perajin} pilihPerajin={pilihPerajin} onClose={close} onSaved={() => saved(production.reload)} />
               )}
               {modal?.type === 'repair' && (
                 <RepairModal batch={modal.batch} onClose={close} onSaved={() => saved(production.reload)} />
@@ -548,6 +556,7 @@ export default function Produksi() {
                 <BatchModal
                   patung={patung}
                   perajin={perajin}
+                  pilihPerajin={pilihPerajin}
                   kebutuhan={modal.kebutuhan}
                   onClose={close}
                   onSaved={() => {

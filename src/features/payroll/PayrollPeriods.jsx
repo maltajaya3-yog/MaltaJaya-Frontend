@@ -14,6 +14,7 @@ const STATUS = {
   finalized: ['Siap bayar', 'info'],
   paid: ['Dibayar', 'success'],
 };
+// 'prodo' hanya untuk slip lama; jenis pekerja Prodo sudah dilebur ke Borongan Prodo.
 const TYPES = { harian: 'Harian', borongan: 'Borongan', prodo: 'Prodo' };
 
 function SlipBasis({ item }) {
