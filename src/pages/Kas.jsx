@@ -6,7 +6,7 @@ import { useToast } from '../context/ToastContext';
 import { useResource } from '../hooks/useResource';
 import { useLocalPage } from '../hooks/usePaged';
 import { api } from '../services/api';
-import { labelKategori } from '../services/modules/kas';
+import { KategoriCombobox } from '../features/kas/KategoriCombobox';
 import { monthKey, todayISO } from '../lib/date';
 import { rupiah, tanggal } from '../lib/format';
 import { cx } from '../lib/cx';
@@ -32,9 +32,10 @@ import {
   TableWrap,
 } from '../components/ui';
 
-const KATEGORI = {
-  keluar: ['paket_cod', 'operasional', 'lainnya'],
-  masuk: ['lainnya'],
+// Kategori bawaan dipakai sebagai cadangan selama daftar kategori dari server belum termuat.
+const KATEGORI_BAWAAN = {
+  keluar: [{ kode: 'paket_cod', label: 'Paket COD' }, { kode: 'operasional', label: 'Operasional' }, { kode: 'lainnya', label: 'Pengeluaran lain' }],
+  masuk: [{ kode: 'lainnya', label: 'Pemasukan lain' }],
 };
 
 /** Tambah transaksi manual, atau ubah transaksi manual bila `entry` diberikan. */
@@ -43,16 +44,12 @@ function KasModal({ entry, onClose, onSaved }) {
   const today = todayISO();
   const editing = Boolean(entry);
   const [requestId] = useState(() => crypto.randomUUID());
+  const kategoriRes = useResource(api.kas.kategori, []);
+  const daftar = kategoriRes.data ?? KATEGORI_BAWAAN;
   const [form, setForm] = useState(() =>
     editing
-      ? {
-          tanggal: entry.tanggal,
-          jenis: entry.jenis,
-          kategori: KATEGORI[entry.jenis].includes(entry.kodeKategori) ? entry.kodeKategori : KATEGORI[entry.jenis][0],
-          uraian: entry.uraian,
-          jumlah: String(entry.jumlah),
-        }
-      : { tanggal: today, jenis: 'keluar', kategori: KATEGORI.keluar[0], uraian: '', jumlah: '' },
+      ? { tanggal: entry.tanggal, jenis: entry.jenis, kategori: entry.kodeKategori, uraian: entry.uraian, jumlah: String(entry.jumlah) }
+      : { tanggal: today, jenis: 'keluar', kategori: KATEGORI_BAWAAN.keluar[0].kode, uraian: '', jumlah: '' },
   );
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -98,19 +95,20 @@ function KasModal({ entry, onClose, onSaved }) {
     >
       <form id="kas-form" onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
         <Field label="Jenis" htmlFor="k-jenis">
-          <Select id="k-jenis" value={form.jenis} onChange={(e) => setForm({ ...form, jenis: e.target.value, kategori: KATEGORI[e.target.value][0] })}>
+          <Select id="k-jenis" value={form.jenis} onChange={(e) => setForm({ ...form, jenis: e.target.value, kategori: daftar[e.target.value][0].kode })}>
             <option value="keluar">Pengeluaran</option>
             <option value="masuk">Pemasukan</option>
           </Select>
         </Field>
         <Field label="Kategori" htmlFor="k-kategori">
-          <Select id="k-kategori" value={form.kategori} onChange={(e) => setForm({ ...form, kategori: e.target.value })}>
-            {KATEGORI[form.jenis].map((k) => (
-              <option key={k} value={k}>
-                {labelKategori(k, form.jenis)}
-              </option>
-            ))}
-          </Select>
+          <KategoriCombobox
+            id="k-kategori"
+            jenis={form.jenis}
+            pilihan={daftar[form.jenis]}
+            value={form.kategori}
+            onChange={(kategori) => setForm((f) => ({ ...f, kategori }))}
+            onReload={kategoriRes.reload}
+          />
         </Field>
         {form.jenis === 'masuk' && (
           <p className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 sm:col-span-2">
@@ -120,7 +118,7 @@ function KasModal({ entry, onClose, onSaved }) {
               <Link to="/piutang" onClick={onClose} className="font-semibold underline underline-offset-2">
                 menu Piutang
               </Link>{' '}
-              → tombol <b>Bayar</b>. Kas akan terisi otomatis.
+              → tombol <b>Pelunasan</b>. Kas akan terisi otomatis.
             </span>
           </p>
         )}

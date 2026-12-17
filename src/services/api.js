@@ -26,6 +26,7 @@ import { analisisApi } from './modules/analisis';
 import { aiApi } from './modules/ai';
 import { karyawanApi } from './modules/karyawan';
 import { mutasiApi, patungApi } from './modules/stok';
+import { arsipApi } from './modules/arsip';
 
 export { ApiError };
 
@@ -118,6 +119,8 @@ export const api = {
   analisis: analisisApi,
 
   ai: aiApi,
+
+  arsip: arsipApi,
 
   demo: {
     // Khusus prototype: kembalikan data sintetis ke kondisi awal.

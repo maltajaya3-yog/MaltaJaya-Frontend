@@ -8,8 +8,9 @@ import { api } from '../services/api';
 import { tanggal } from '../lib/format';
 import { todayISO } from '../lib/date';
 import { cleanText, isIntInRange } from '../lib/validate';
-import { AsyncContent, Button, EmptyState, Field, Input, invalidProps, Modal, PageHeader, Tabs } from '../components/ui';
+import { AsyncContent, Button, EmptyState, Field, Input, invalidProps, Modal, PageHeader, Select, Tabs } from '../components/ui';
 import { RiwayatQc } from '../features/qc/RiwayatQc';
+import { InspectProsesModal, ProgresProses, RiwayatBatchSelesai } from '../features/qc/ProsesQc';
 
 function InspectModal({ batch, onClose, onSaved }) {
   const toast = useToast();
@@ -113,11 +114,17 @@ export default function QualityControl() {
   const [tab, setTab] = useState('antrean');
   const [inspecting, setInspecting] = useState(null);
   const [riwayatKey, setRiwayatKey] = useState(0);
+  const [jenisRiwayat, setJenisRiwayat] = useState('selesai');
   const resource = useResource(() => api.qc.antrean(), []);
+  const saved = () => {
+    setInspecting(null);
+    resource.reload();
+    setRiwayatKey((k) => k + 1);
+  };
 
   return (
     <>
-      <PageHeader title="Quality Control" description="Hanya patung yang lolos QC yang dicatat sebagai stok barang jadi dan dihitung untuk gaji borongan." />
+      <PageHeader title="Quality Control" description="Setiap batch diperiksa di 5 proses: Cetak, Prodo, Cat, Rias, dan Plastik. Batch tetap di antrean sampai semua proses lolos; lolos Plastik menambah stok barang jadi." />
       <AsyncContent resource={resource}>
         {(antrean) => (
           <>
@@ -149,16 +156,31 @@ export default function QualityControl() {
                           </p>
                         </div>
                         <p className="text-right">
-                          <span className="block text-xl leading-none font-semibold tabular-nums">{b.menungguQc}</span>
+                          <span className="block text-xl leading-none font-semibold tabular-nums">{b.usesStages ? b.qty : b.menungguQc}</span>
                           <span className="text-xs text-slate-500">pcs</span>
                         </p>
                       </div>
+                      {b.usesStages && (
+                        <div className="mt-3">
+                          <ProgresProses proses={b.proses} target={b.qty} />
+                        </div>
+                      )}
                       <dl className="mt-3 grid grid-cols-2 gap-y-1 text-xs">
-                        <dt className="text-slate-500">Perajin</dt>
-                        <dd className="text-right text-slate-800">{b.perajin}</dd>
+                        {!b.usesStages && (
+                          <>
+                            <dt className="text-slate-500">Perajin</dt>
+                            <dd className="text-right text-slate-800">{b.perajin}</dd>
+                          </>
+                        )}
+                        {b.kebutuhanNo && (
+                          <>
+                            <dt className="text-slate-500">Kebutuhan</dt>
+                            <dd className="text-right font-mono text-slate-800">{b.kebutuhanNo}</dd>
+                          </>
+                        )}
                         <dt className="text-slate-500">Tanggal produksi</dt>
                         <dd className="text-right text-slate-800">{tanggal(b.tanggal)}</dd>
-                        {b.lolos > 0 && (
+                        {!b.usesStages && b.lolos > 0 && (
                           <>
                             <dt className="text-slate-500">Sudah lolos</dt>
                             <dd className="text-right text-emerald-700">{b.lolos} pcs</dd>
@@ -166,29 +188,32 @@ export default function QualityControl() {
                         )}
                       </dl>
                       {can('qc.inspect') && (
-                        <Button className="mt-4" variant="secondary" onClick={() => setInspecting(b)}>
-                          <ClipboardCheck className="size-4" aria-hidden="true" /> Periksa
-                        </Button>
+                        // mt-auto: tombol selalu di dasar kartu agar sejajar walau isi kartu berbeda tinggi.
+                        <div className="mt-auto pt-5">
+                          <Button className="w-full" variant="secondary" onClick={() => setInspecting(b)} disabled={b.usesStages && b.menungguQc === 0} title={b.usesStages && b.menungguQc === 0 ? 'Menunggu unit perbaikan dari Produksi' : undefined}>
+                            <ClipboardCheck className="size-4" aria-hidden="true" /> Periksa
+                          </Button>
+                        </div>
                       )}
                     </div>
                   ))}
                 </div>
               )
             ) : (
-              <RiwayatQc key={riwayatKey} />
+              <div className="space-y-3">
+                <Select aria-label="Jenis riwayat QC" value={jenisRiwayat} onChange={(e) => setJenisRiwayat(e.target.value)} className="h-9 w-72">
+                  <option value="selesai">Batch selesai (per proses)</option>
+                  <option value="lama">Pemeriksaan batch lama</option>
+                </Select>
+                {jenisRiwayat === 'selesai' ? <RiwayatBatchSelesai key={riwayatKey} /> : <RiwayatQc key={riwayatKey} />}
+              </div>
             )}
-            {inspecting && (
-              <InspectModal
-                key={inspecting.id}
-                batch={inspecting}
-                onClose={() => setInspecting(null)}
-                onSaved={() => {
-                  setInspecting(null);
-                  resource.reload();
-                  setRiwayatKey((k) => k + 1);
-                }}
-              />
-            )}
+            {inspecting &&
+              (inspecting.usesStages ? (
+                <InspectProsesModal key={inspecting.id} batch={inspecting} onClose={() => setInspecting(null)} onSaved={saved} />
+              ) : (
+                <InspectModal key={inspecting.id} batch={inspecting} onClose={() => setInspecting(null)} onSaved={saved} />
+              ))}
           </>
         )}
       </AsyncContent>

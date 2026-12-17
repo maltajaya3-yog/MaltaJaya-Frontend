@@ -59,7 +59,7 @@ function TokoTable({ rows, canPay, onPay, resetKey }) {
                   <div className="flex justify-end gap-1.5">
                     {canPay && r.sisa > 0 && (
                       <Button size="sm" onClick={() => onPay(r.toko.id)}>
-                        <Banknote className="size-3.5" aria-hidden="true" /> Bayar
+                        <Banknote className="size-3.5" aria-hidden="true" /> Pelunasan
                       </Button>
                     )}
                     <ButtonLink to={`/piutang/${r.toko.id}`} size="sm" variant="ghost" aria-label={`Buku piutang ${r.toko.nama}`} title="Lihat buku piutang">
@@ -90,7 +90,7 @@ export default function Piutang() {
     <>
       <PageHeader
         title="Transaksi & piutang toko"
-        description="Lihat saldo buku piutang dan tagihan nota tempo setiap toko. Klik Bayar untuk mencatat pelunasan."
+        description="Lihat saldo buku piutang dan tagihan nota tempo setiap toko. Klik Pelunasan saat toko melunasi tagihannya."
         actions={
           <div className="flex flex-wrap gap-2">
             <ButtonLink to="/nota" variant="secondary">

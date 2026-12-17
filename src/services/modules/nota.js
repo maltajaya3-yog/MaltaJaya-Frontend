@@ -14,6 +14,9 @@ function toNota(n) {
     jatuhTempo: n.due_date,
     subtotal: Number(n.subtotal),
     ongkir: Number(n.shipping_cost),
+    // Ongkir ditagihkan lewat piutang toko dan tidak dicetak di nota.
+    ongkirPiutang: Boolean(n.shipping_on_account),
+    tagihanPiutang: Number(n.receivable_amount ?? 0),
     total: Number(n.total_amount),
     status: n.payment_status,
     sisa: n.outstanding == null ? null : Number(n.outstanding),
@@ -33,7 +36,8 @@ function toNota(n) {
 
 export const tokoApi = {
   async list() {
-    const getPage = (page) => http.get('/customers', { params: { page, limit: 100 }, withMeta: true });
+    // Hanya toko rekanan; pelanggan perorangan/gereja (terdaftar otomatis dari nota berongkir) tidak ikut.
+    const getPage = (page) => http.get('/customers', { params: { page, limit: 100, type: 'toko' }, withMeta: true });
     const firstPage = await getPage(1);
     const rest = await Promise.all(Array.from({ length: Math.max(0, (firstPage.meta?.total_pages ?? 1) - 1) }, (_, i) => getPage(i + 2)));
     return [firstPage, ...rest].flatMap(({ items }) => items.map(toToko));
@@ -78,5 +82,12 @@ export const notaApi = {
     else body.buyer_name = input.pelanggan.trim();
     if (input.metode === 'tempo') body.term_days = input.tempoHari;
     return toNota(await http.post('/invoices', body));
+  },
+
+  // Catat/ubah ongkir setelah barang dikirim; masuk piutang pembeli.
+  async catatOngkir(id, ongkir, jenisUmum) {
+    const body = { shipping_cost: ongkir };
+    if (jenisUmum) body.buyer_type = jenisUmum;
+    return toNota(await http.put(`/invoices/${encodeURIComponent(id)}/shipping`, body));
   },
 };

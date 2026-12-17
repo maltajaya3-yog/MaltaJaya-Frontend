@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Hammer, Plus, Wrench, X } from 'lucide-react';
+import { Ban, Hammer, Plus, Wrench, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useResource } from '../hooks/useResource';
@@ -11,6 +11,9 @@ import { todayISO } from '../lib/date';
 import { cleanText, isIntInRange } from '../lib/validate';
 import { AsyncContent, Button, Card, EmptyState, Field, Input, invalidProps, Modal, PageHeader, Select, TablePager, TableWrap, Tabs } from '../components/ui';
 import { BatchStatus, KebutuhanStatus } from '../components/StatusBadge';
+import { RiwayatProduksi } from '../features/produksi/RiwayatProduksi';
+import { PerbaikanProses } from '../features/produksi/PerbaikanProses';
+import { ArsipkanDialog } from '../features/arsip/ArsipkanDialog';
 
 function KebutuhanModal({ patung, onClose, onSaved }) {
   const toast = useToast();
@@ -133,26 +136,25 @@ function BatalKebutuhanModal({ kebutuhan, onClose, onSaved }) {
   );
 }
 
-function BatchModal({ patung, perajin, kebutuhan = null, onClose, onSaved }) {
+function BatchModal({ patung, kebutuhan = null, onClose, onSaved }) {
   const toast = useToast();
   const sisa = kebutuhan ? Math.max(0, kebutuhan.qty - kebutuhan.dibuat) : 0;
-  const [form, setForm] = useState({ productId: kebutuhan?.productId ?? '', qty: kebutuhan ? String(sisa || 1) : '', perajinId: '' });
+  const [form, setForm] = useState({ productId: kebutuhan?.productId ?? '', qty: kebutuhan ? String(sisa || 1) : '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const canSubmit = patung.length > 0 && perajin.length > 0;
-  const missing = !patung.length ? 'Tambahkan produk aktif terlebih dahulu.' : 'Belum ada perajin borongan aktif.';
+  const canSubmit = patung.length > 0;
+  const missing = 'Tambahkan produk aktif terlebih dahulu.';
 
   async function onSubmit(e) {
     e.preventDefault();
     const errs = {};
     if (!form.productId) errs.productId = 'Pilih patung.';
-    if (!form.perajinId) errs.perajinId = 'Pilih perajin.';
     if (!isIntInRange(form.qty, 1, 1000)) errs.qty = 'Isi jumlah 1–1000.';
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
-      await toast.promise(api.produksi.createBatch({ ...form, qty: Number(form.qty), kebutuhanId: kebutuhan?.id ?? null }), {
+      await toast.promise(api.produksi.createBatch({ ...form, perajinId: null, qty: Number(form.qty), kebutuhanId: kebutuhan?.id ?? null }), {
         loading: 'Mencatat batch produksi…',
         success: (b) => `Batch ${b.no} dicatat dan masuk antrean QC.`,
       });
@@ -195,16 +197,6 @@ function BatchModal({ patung, perajin, kebutuhan = null, onClose, onSaved }) {
             {patung.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.kode} · {p.nama} {p.ukuran}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Perajin" htmlFor="b-perajin" error={errors.perajinId} required hint="Jumlah lolos QC menjadi dasar gaji borongan perajin ini.">
-          <Select id="b-perajin" value={form.perajinId} onChange={(e) => setForm({ ...form, perajinId: e.target.value })} {...invalidProps('b-perajin', errors.perajinId)}>
-            <option value="">Pilih perajin…</option>
-            {perajin.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.nama} · {w.kode}
               </option>
             ))}
           </Select>
@@ -370,7 +362,11 @@ function KebutuhanTab({ data, filter, onFilter, canCreate, canWork, onCreate, on
   );
 }
 
-function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
+/** Batch belum diperiksa QC sama sekali: hanya batch seperti ini yang boleh dibatalkan (diarsipkan). */
+const belumDiperiksa = (b) =>
+  b.usesStages ? b.proses.every((p) => !p.lolos && !p.perbaikan) : !b.lolos && !b.perbaikan && !b.ditolak;
+
+function BatchTab({ data, canCreate, canRepair, canArchive, onCreate, onRepair, onArchive }) {
   const [filter, setFilter] = useState('aktif');
   const rows = data.filter((b) => (filter === 'semua' ? true : filter === 'aktif' ? b.status !== 'selesai' : b.status === 'selesai'));
   const pager = useLocalPage(rows, { limit: 10, resetKey: filter });
@@ -409,7 +405,7 @@ function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
                 <th className="num">Lolos</th>
                 <th className="num">Ditolak</th>
                 <th>Status</th>
-                {canRepair && <th className="w-0" />}
+                {(canRepair || canArchive) && <th className="w-0" />}
               </tr>
             </thead>
             <tbody>
@@ -422,23 +418,40 @@ function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
                   <td className="whitespace-nowrap">{tanggal(b.tanggal)}</td>
                   <td>
                     {b.nama} <span className="text-slate-500">{b.ukuran}</span>
+                    {b.usesStages && (
+                      <span className="block text-xs text-slate-500">
+                        {b.proses.map((p, i) => (
+                          <span key={p.kode} className={p.lolos >= b.qty ? 'text-emerald-700' : undefined}>
+                            {i > 0 && ' · '}
+                            {p.label} {p.lolos}/{b.qty}
+                          </span>
+                        ))}
+                      </span>
+                    )}
                   </td>
-                  <td className="whitespace-nowrap text-slate-600">{b.perajin}</td>
+                  <td className="whitespace-nowrap text-slate-600">{b.usesStages ? <span className="text-xs text-slate-500">dicatat QC per proses</span> : b.perajin}</td>
                   <td className="num">{b.qty}</td>
-                  <td className="num">{b.menungguQc || '–'}</td>
+                  <td className="num">{b.usesStages ? '–' : b.menungguQc || '–'}</td>
                   <td className={`num ${b.perbaikan ? 'font-medium text-red-700' : ''}`}>{b.perbaikan || '–'}</td>
                   <td className="num font-medium text-emerald-700">{b.lolos || '–'}</td>
                   <td className="num">{b.ditolak || '–'}</td>
                   <td>
                     <BatchStatus status={b.status} />
                   </td>
-                  {canRepair && (
+                  {(canRepair || canArchive) && (
                     <td>
-                      {b.perbaikan > 0 && (
-                        <Button size="sm" variant="secondary" onClick={() => onRepair(b)}>
-                          <Wrench className="size-3.5" aria-hidden="true" /> Selesai diperbaiki
-                        </Button>
-                      )}
+                      <div className="flex justify-end gap-1.5">
+                        {canRepair && b.perbaikan > 0 && !b.usesStages && (
+                          <Button size="sm" variant="secondary" onClick={() => onRepair(b)}>
+                            <Wrench className="size-3.5" aria-hidden="true" /> Selesai diperbaiki
+                          </Button>
+                        )}
+                        {canArchive && belumDiperiksa(b) && (
+                          <Button size="sm" variant="dangerGhost" onClick={() => onArchive(b)} title="Batalkan batch (belum diperiksa QC)">
+                            <Ban className="size-3.5" aria-hidden="true" /> Batalkan
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -459,8 +472,11 @@ export default function Produksi() {
   const [modal, setModal] = useState(null);
   const canCreate = can('batch.create');
   const canRequest = can('kebutuhan.create');
+  const canRepair = can('batch.repair');
+  // Unit perbaikan per proses dari QC (dimuat selalu agar jumlahnya tampil di tab).
+  const perbaikan = useResource(() => (canRepair ? api.produksi.perbaikanProses() : Promise.resolve([])), [user.role]);
   const production = useResource(
-    () => Promise.all([api.produksi.batches(), canCreate ? api.patung.list() : [], canCreate ? api.produksi.perajin() : []]),
+    () => Promise.all([api.produksi.batches(), canCreate ? api.patung.list() : []]),
     [user.role],
   );
   const needs = useResource(
@@ -469,7 +485,6 @@ export default function Produksi() {
         ? Promise.all([
             api.produksi.kebutuhan(filter),
             canRequest || canCreate ? api.patung.list() : [],
-            canCreate ? api.produksi.perajin() : [],
           ])
         : Promise.resolve(null),
     [tab, filter, user.role],
@@ -502,21 +517,51 @@ export default function Produksi() {
         tabs={[
           { value: 'batch', label: 'Batch produksi' },
           { value: 'kebutuhan', label: 'Kebutuhan produksi' },
+          ...(canRepair ? [{ value: 'perbaikan', label: 'Perbaikan', count: perbaikan.data?.length || undefined }] : []),
+          { value: 'riwayat', label: 'Riwayat' },
         ]}
       />
-      {tab === 'batch' ? (
+      {tab === 'riwayat' ? (
+        <RiwayatProduksi />
+      ) : tab === 'perbaikan' ? (
+        <AsyncContent resource={perbaikan}>
+          {(rows) => (
+            <PerbaikanProses
+              data={rows}
+              onChanged={() => {
+                perbaikan.reload();
+                production.reload();
+              }}
+            />
+          )}
+        </AsyncContent>
+      ) : tab === 'batch' ? (
         <AsyncContent resource={production}>
-          {([batches, patung, perajin]) => (
+          {([batches, patung]) => (
             <>
               <BatchTab
                 data={batches}
                 canCreate={canCreate}
-                canRepair={can('batch.repair')}
+                canRepair={canRepair}
+                canArchive={can('batch.archive')}
                 onCreate={() => setModal({ type: 'batch' })}
                 onRepair={(batch) => setModal({ type: 'repair', batch })}
+                onArchive={(batch) => setModal({ type: 'arsip-batch', batch })}
               />
+              {modal?.type === 'arsip-batch' && (
+                <ArsipkanDialog
+                  jenis="batch"
+                  id={modal.batch.id}
+                  judul={`batch ${modal.batch.no}`}
+                  keterangan={`${modal.batch.nama} ${modal.batch.ukuran} · ${angka(modal.batch.qty)} pcs`}
+                  labelAksi="Batalkan"
+                  catatan="Batch dikeluarkan dari daftar dan antrean QC. Stok tidak berubah karena batch ini belum diperiksa."
+                  onClose={close}
+                  onDone={() => saved(production.reload)}
+                />
+              )}
               {modal?.type === 'batch' && (
-                <BatchModal patung={patung} perajin={perajin} onClose={close} onSaved={() => saved(production.reload)} />
+                <BatchModal patung={patung} onClose={close} onSaved={() => saved(production.reload)} />
               )}
               {modal?.type === 'repair' && (
                 <RepairModal batch={modal.batch} onClose={close} onSaved={() => saved(production.reload)} />
@@ -526,7 +571,7 @@ export default function Produksi() {
         </AsyncContent>
       ) : (
         <AsyncContent resource={needs}>
-          {([kebutuhan, patung, perajin]) => (
+          {([kebutuhan, patung]) => (
             <>
               <KebutuhanTab
                 data={kebutuhan}
@@ -547,7 +592,6 @@ export default function Produksi() {
               {modal?.type === 'kerjakan' && (
                 <BatchModal
                   patung={patung}
-                  perajin={perajin}
                   kebutuhan={modal.kebutuhan}
                   onClose={close}
                   onSaved={() => {

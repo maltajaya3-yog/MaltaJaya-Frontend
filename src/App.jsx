@@ -17,6 +17,7 @@ import Kas from './pages/Kas';
 import Analisis from './pages/Analisis';
 import Panduan from './pages/Panduan';
 import Akun from './pages/Akun';
+import Arsip from './pages/Arsip';
 import NotFound from './pages/NotFound';
 
 const guarded = (perm, element) => <RequirePerm perm={perm}>{element}</RequirePerm>;
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="payroll" element={guarded('keuangan.view', <Payroll />)} />
         <Route path="kas" element={guarded('keuangan.view', <Kas />)} />
         <Route path="analisis" element={guarded('analisis.view', <Analisis />)} />
+        <Route path="arsip" element={guarded('arsip.manage', <Arsip />)} />
         <Route path="panduan" element={<Panduan />} />
         <Route path="*" element={<NotFound />} />
       </Route>

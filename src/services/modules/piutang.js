@@ -39,7 +39,9 @@ export const piutangApi = {
         no: row.invoice_number,
         tanggal: row.invoice_date,
         jatuhTempo: row.due_date,
-        total: row.total_amount,
+        // Tagihan di piutang: seluruh nota (tempo) atau hanya ongkirnya (nota tunai).
+        total: Number(row.receivable_amount ?? row.total_amount),
+        hanyaOngkir: row.payment_type === 'tunai',
         sisa: row.outstanding,
         status: row.payment_status,
       })),

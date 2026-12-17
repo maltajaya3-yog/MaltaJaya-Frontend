@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { ArrowLeftRight, Pencil, Plus } from 'lucide-react';
+import { Archive, ArrowLeftRight, Pencil, Plus } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
-import { useConfirm } from '../../context/ConfirmContext';
 import { useResource } from '../../hooks/useResource';
 import { rupiah } from '../../lib/format';
 import { cleanText, isIntInRange } from '../../lib/validate';
 import { AsyncContent, Badge, Button, Card, EmptyState, Field, Input, invalidProps, LocalPaged, Modal, Select, TableWrap } from '../../components/ui';
 import { api } from '../../services/api';
-import { JENIS_KARYAWAN, PREMI_HARIAN_DEFAULT, usulanTarifLembur } from '../../services/modules/karyawan';
+import { ArsipkanDialog } from '../arsip/ArsipkanDialog';
+import { BAGIAN, bagianKaryawan, JENIS_KARYAWAN, labelJenis, PREMI_HARIAN_DEFAULT, usulanTarifLembur } from '../../services/modules/karyawan';
 
 const KODE_PATTERN = /^[A-Z0-9._-]{2,32}$/;
 const MAX_TARIF = 100_000_000;
@@ -109,7 +109,7 @@ function KaryawanForm({ karyawan, onClose, onSaved }) {
     nama: karyawan?.nama ?? '',
     panggilan: karyawan?.panggilan ?? '',
     jenis: karyawan?.jenis ?? 'borongan',
-    kelompok: karyawan?.kelompok ?? '',
+    kelompok: karyawan && BAGIAN[karyawan.jenis] ? (bagianKaryawan(karyawan.jenis, karyawan.kelompok) ?? '') : (karyawan?.kelompok ?? ''),
     tarifHarian: String(karyawan?.tarifHarian ?? 0),
     tarifLembur: String(karyawan?.tarifLembur ?? 0),
     premiHarian: String(karyawan?.premiHarian ?? PREMI_HARIAN_DEFAULT),
@@ -122,12 +122,14 @@ function KaryawanForm({ karyawan, onClose, onSaved }) {
     setForm((f) => ({ ...f, tarifHarian: value, tarifLembur: ikutiUsulan(f.tarifLembur, f.tarifHarian, value) }));
   };
   const pakaiTarifHarian = form.jenis !== 'borongan';
+  const daftarBagian = BAGIAN[form.jenis];
 
   async function onSubmit(e) {
     e.preventDefault();
     const errs = {};
     if (!KODE_PATTERN.test(form.kode.trim().toUpperCase())) errs.kode = 'Kode 2–32 karakter: huruf, angka, titik, strip, atau garis bawah.';
     if (cleanText(form.nama, 120).length < 2) errs.nama = 'Isi nama lengkap.';
+    if (daftarBagian && !form.kelompok) errs.kelompok = 'Pilih bagian.';
     if (!isIntInRange(form.tarifHarian, 0, MAX_TARIF)) errs.tarifHarian = 'Isi angka 0 atau lebih.';
     if (!isIntInRange(form.tarifLembur, 0, MAX_TARIF)) errs.tarifLembur = 'Isi angka 0 atau lebih.';
     if (!isIntInRange(form.premiHarian, 0, MAX_TARIF)) errs.premiHarian = 'Isi angka 0 atau lebih.';
@@ -161,7 +163,7 @@ function KaryawanForm({ karyawan, onClose, onSaved }) {
       onClose={() => !saving && onClose()}
       size="sm"
       title={edit ? 'Ubah data karyawan' : 'Tambah karyawan'}
-      description="Perajin borongan muncul di form batch produksi; karyawan harian muncul di absensi dan payroll."
+      description="Borongan (Cetak, Prodo, Cat) dibayar per patung lolos QC; harian (Rias, Plastik) dibayar dari absensi."
       footer={
         <>
           <Button variant="secondary" data-cancel onClick={onClose} disabled={saving}>
@@ -179,7 +181,7 @@ function KaryawanForm({ karyawan, onClose, onSaved }) {
             <Input id="kr-kode" value={form.kode} maxLength={32} onChange={set('kode')} placeholder="Mis. PRJ-01" className="uppercase" {...invalidProps('kr-kode', errors.kode)} />
           </Field>
           <Field label="Jenis pekerja" htmlFor="kr-jenis" required>
-            <Select id="kr-jenis" value={form.jenis} onChange={set('jenis')} disabled={edit} title={edit ? 'Gunakan tombol Pindah jenis di tabel' : undefined}>
+            <Select id="kr-jenis" value={form.jenis} onChange={(e) => setForm((f) => ({ ...f, jenis: e.target.value, kelompok: '' }))} disabled={edit} title={edit ? 'Gunakan tombol Pindah jenis di tabel' : undefined}>
               {Object.entries(JENIS_KARYAWAN).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -195,9 +197,22 @@ function KaryawanForm({ karyawan, onClose, onSaved }) {
           <Field label="Nama panggilan" htmlFor="kr-panggilan">
             <Input id="kr-panggilan" value={form.panggilan} maxLength={120} onChange={set('panggilan')} />
           </Field>
-          <Field label="Kelompok" htmlFor="kr-kelompok">
-            <Input id="kr-kelompok" value={form.kelompok} maxLength={50} onChange={set('kelompok')} placeholder="Mis. Cetak, Kantor" />
-          </Field>
+          {daftarBagian ? (
+            <Field label="Bagian" htmlFor="kr-kelompok" error={errors.kelompok} required>
+              <Select id="kr-kelompok" value={form.kelompok} onChange={set('kelompok')} {...invalidProps('kr-kelompok', errors.kelompok)}>
+                <option value="">Pilih bagian…</option>
+                {Object.entries(daftarBagian).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <Field label="Kelompok" htmlFor="kr-kelompok">
+              <Input id="kr-kelompok" value={form.kelompok} maxLength={50} onChange={set('kelompok')} placeholder="Mis. Kantor" />
+            </Field>
+          )}
         </div>
         {pakaiTarifHarian ? (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -222,41 +237,23 @@ function KaryawanForm({ karyawan, onClose, onSaved }) {
 }
 
 export function Employees() {
-  const toast = useToast();
   const [jenis, setJenis] = useState('');
-  const [status, setStatus] = useState('active');
+  // Nonaktifkan diganti Arsipkan: daftar hanya menampilkan karyawan aktif (yang diarsipkan ada di menu Arsip).
+  const status = 'active';
   const [cari, setCari] = useState('');
   const [query, setQuery] = useState('');
   const [modal, setModal] = useState(null);
-  const [toggling, setToggling] = useState(null);
-  const confirm = useConfirm();
+  const [arsip, setArsip] = useState(null);
   const [pindah, setPindah] = useState(null);
-  const list = useResource(() => api.karyawan.list({ jenis, status, cari: query }), [jenis, status, query]);
-
-  async function toggleAktif(k) {
-    if (
-      k.aktif &&
-      !(await confirm({
-        tone: 'danger',
-        title: `Nonaktifkan ${k.nama}?`,
-        message: 'Karyawan nonaktif tidak muncul di absensi dan tidak ikut dihitung di draf payroll berikutnya. Riwayat lamanya tetap tersimpan.',
-        confirmLabel: 'Nonaktifkan',
-      }))
-    )
-      return;
-    setToggling(k.id);
-    try {
-      await toast.promise(api.karyawan.update(k.id, { aktif: !k.aktif }), {
-        loading: k.aktif ? 'Menonaktifkan…' : 'Mengaktifkan…',
-        success: k.aktif ? `${k.nama} dinonaktifkan.` : `${k.nama} diaktifkan kembali.`,
-      });
-      list.reload();
-    } catch {
-      // ditampilkan oleh toast
-    } finally {
-      setToggling(null);
-    }
-  }
+  // Filter "borongan:Cetak", "harian:Rias" dsb. = jenis dari backend lalu disaring per bagian di sisi klien.
+  const [jenisApi, bagianFilter] = jenis.split(':');
+  const list = useResource(
+    () =>
+      api.karyawan
+        .list({ jenis: jenisApi, status, cari: query })
+        .then((rows) => (bagianFilter ? rows.filter((k) => bagianKaryawan(jenisApi, k.kelompok) === bagianFilter) : rows)),
+    [jenis, status, query],
+  );
 
   return (
     <Card
@@ -277,16 +274,22 @@ export function Employees() {
         <Input aria-label="Cari karyawan" value={cari} onChange={(e) => setCari(e.target.value)} onBlur={() => setQuery(cari)} placeholder="Cari nama atau kode…" className="h-9 w-56" maxLength={60} />
         <Select aria-label="Jenis pekerja" value={jenis} onChange={(e) => setJenis(e.target.value)} className="h-9 w-44">
           <option value="">Semua jenis</option>
-          {Object.entries(JENIS_KARYAWAN).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </Select>
-        <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-9 w-36">
-          <option value="active">Aktif</option>
-          <option value="inactive">Nonaktif</option>
-          <option value="all">Semua status</option>
+          {Object.entries(JENIS_KARYAWAN).map(([value, label]) =>
+            BAGIAN[value] ? (
+              <optgroup key={value} label={label}>
+                <option value={value}>Semua {label.toLowerCase()}</option>
+                {Object.entries(BAGIAN[value]).map(([bagian, labelBagian]) => (
+                  <option key={bagian} value={`${value}:${bagian}`}>
+                    {labelBagian}
+                  </option>
+                ))}
+              </optgroup>
+            ) : (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ),
+          )}
         </Select>
       </form>
 
@@ -308,7 +311,6 @@ export function Employees() {
                         <th className="num">Tarif harian</th>
                         <th className="num">Lembur/jam</th>
                         <th className="num">Premi/hari</th>
-                        <th>Status</th>
                         <th className="w-0" />
                       </tr>
                     </thead>
@@ -320,14 +322,11 @@ export function Employees() {
                             {k.nama}
                             {k.panggilan && <span className="block text-xs text-slate-500">{k.panggilan}</span>}
                           </td>
-                          <td className="whitespace-nowrap">{JENIS_KARYAWAN[k.jenis] ?? k.jenis}</td>
-                          <td className="text-slate-600">{k.kelompok || '–'}</td>
+                          <td className="whitespace-nowrap">{labelJenis(k)}</td>
+                          <td className="text-slate-600">{(!BAGIAN[k.jenis] && k.kelompok) || '–'}</td>
                           <td className="num">{k.jenis === 'borongan' ? '–' : rupiah(k.tarifHarian)}</td>
                           <td className="num">{k.jenis === 'borongan' ? '–' : rupiah(k.tarifLembur)}</td>
                           <td className="num">{k.jenis === 'borongan' ? '–' : rupiah(k.premiHarian)}</td>
-                          <td>
-                            <Badge tone={k.aktif ? 'success' : 'neutral'}>{k.aktif ? 'Aktif' : 'Nonaktif'}</Badge>
-                          </td>
                           <td>
                             <div className="flex justify-end gap-1.5">
                               <Button size="sm" variant="ghost" onClick={() => setModal({ karyawan: k })} aria-label={`Ubah ${k.nama}`}>
@@ -338,8 +337,8 @@ export function Employees() {
                                   <ArrowLeftRight className="size-3.5" aria-hidden="true" /> Pindah jenis
                                 </Button>
                               )}
-                              <Button size="sm" variant="secondary" loading={toggling === k.id} onClick={() => toggleAktif(k)}>
-                                {k.aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                              <Button size="sm" variant="dangerGhost" onClick={() => setArsip(k)} aria-label={`Arsipkan ${k.nama}`}>
+                                <Archive className="size-3.5" aria-hidden="true" /> Arsipkan
                               </Button>
                             </div>
                           </td>
@@ -353,6 +352,21 @@ export function Employees() {
           )
         }
       </AsyncContent>
+
+      {arsip && (
+        <ArsipkanDialog
+          jenis="employee"
+          id={arsip.id}
+          judul={arsip.nama}
+          keterangan={`${arsip.kode} · ${labelJenis(arsip)}`}
+          catatan="Karyawan disembunyikan dari daftar, absensi, dan QC. Riwayat absensi dan slip gaji lamanya tetap tersimpan."
+          onClose={() => setArsip(null)}
+          onDone={() => {
+            setArsip(null);
+            list.reload();
+          }}
+        />
+      )}
 
       {pindah && (
         <PindahJenisModal

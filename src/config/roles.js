@@ -31,12 +31,16 @@ export const PERMISSIONS = Object.freeze({
   'nota.create': [...PENUH, INVENTORY],
   'produksi.view': [...PENUH, INVENTORY, PRODUKSI],
   'kebutuhan.create': [...PENUH, INVENTORY],
-  // Owner & Manajer hanya mengajukan kebutuhan produksi; batch dicatat Produksi dan di-ACC QC.
-  'batch.create': [PRODUKSI],
-  'batch.repair': [PRODUKSI],
+  // Batch dicatat Produksi; Owner & Manajer juga boleh (permintaan PIC). ACC tetap oleh QC.
+  'batch.create': [...PENUH, INVENTORY, PRODUKSI],
+  'batch.repair': [...PENUH, PRODUKSI],
   'qc.view': [...PENUH, QC],
-  'qc.inspect': [QC],
+  'qc.inspect': [...PENUH, QC],
   'keuangan.view': PENUH,
+  // Halaman Arsip: pulihkan, hapus permanen, dan atur masa simpan arsip.
+  'arsip.manage': PENUH,
+  // Batalkan (arsipkan) batch yang belum diperiksa QC.
+  'batch.archive': [...PENUH, PRODUKSI],
   'keuangan.edit': PENUH,
   'analisis.view': PENUH,
   // Kelola akun login semua role (tambah, ubah, hapus, reset password).

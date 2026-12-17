@@ -1,4 +1,5 @@
 import {
+  Archive,
   BookOpen,
   ChartColumn,
   ClipboardCheck,
@@ -43,7 +44,10 @@ export const NAV_GROUPS = [
   },
   {
     label: 'Bantuan',
-    items: [{ to: '/panduan', label: 'Panduan', short: 'Panduan', icon: BookOpen, perm: null, secondary: true }],
+    items: [
+      { to: '/arsip', label: 'Arsip', short: 'Arsip', icon: Archive, perm: 'arsip.manage' },
+      { to: '/panduan', label: 'Panduan', short: 'Panduan', icon: BookOpen, perm: null },
+    ],
   },
 ];
 
