@@ -12,7 +12,8 @@ const categoryLabels = {
   paket_cod: 'Paket COD',
 };
 
-export function labelKategori(kategori, jenis) {
+export function labelKategori(kategori, jenis, labelBuatan) {
+  if (labelBuatan) return labelBuatan;
   if (kategori === 'lainnya') return jenis === 'masuk' ? 'Pemasukan lain' : 'Pengeluaran lain';
   return categoryLabels[kategori] ?? kategori;
 }
@@ -50,7 +51,7 @@ export const kasApi = {
           tanggal: entry.transaction_date,
           jenis,
           kodeKategori: entry.category,
-          kategori: labelKategori(entry.category, jenis),
+          kategori: labelKategori(entry.category, jenis, entry.category_label),
           uraian: entry.description,
           jumlah: entry.amount,
           otomatis: entry.is_automatic,
@@ -80,6 +81,21 @@ export const kasApi = {
       description: cleanText(uraian, 120),
       amount: jumlah,
     });
+  },
+
+  /** Kategori manual per jenis: { masuk: [...], keluar: [...] }, tiap item { kode, label, buatan, dipakai }. */
+  async kategori() {
+    const data = await http.get('/cash-transactions/categories');
+    const map = (rows) => rows.map((r) => ({ kode: r.code, label: r.label, buatan: r.custom, dipakai: Boolean(r.used) }));
+    return { masuk: map(data.in), keluar: map(data.out) };
+  },
+
+  tambahKategori(jenis, label) {
+    return http.post('/cash-transactions/categories', { direction: jenis === 'masuk' ? 'in' : 'out', label: cleanText(label, 60) });
+  },
+
+  hapusKategori(kode) {
+    return http.delete(`/cash-transactions/categories/${encodeURIComponent(kode)}`);
   },
 
   remove(id) {

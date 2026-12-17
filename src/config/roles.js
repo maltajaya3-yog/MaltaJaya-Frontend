@@ -35,7 +35,7 @@ export const PERMISSIONS = Object.freeze({
   'batch.create': [...PENUH, PRODUKSI],
   'batch.repair': [...PENUH, PRODUKSI],
   'qc.view': [...PENUH, QC],
-  'qc.inspect': [QC],
+  'qc.inspect': [...PENUH, QC],
   'keuangan.view': PENUH,
   'keuangan.edit': PENUH,
   'analisis.view': PENUH,
