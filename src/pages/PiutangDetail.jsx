@@ -51,7 +51,7 @@ function NotaTerbukaTable({ rows, canPay, disabled, onPay }) {
                 {canPay && (
                   <td>
                     <Button size="sm" disabled={disabled} onClick={() => onPay(n)}>
-                      <Banknote className="size-3.5" aria-hidden="true" /> Bayar
+                      <Banknote className="size-3.5" aria-hidden="true" /> Pelunasan
                     </Button>
                   </td>
                 )}

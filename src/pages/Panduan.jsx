@@ -14,6 +14,7 @@ const PANDUAN = {
         'Isi jumlah. Jika jumlah melebihi stok, baris akan ditandai merah.',
         'Pilih Tunai atau Tempo, lalu klik "Simpan nota". Stok langsung berkurang.',
         'Di halaman nota, klik "Cetak A4" untuk dicetak dan diserahkan ke bagian packing.',
+        'Setelah barang dikirim dan ongkir diketahui, klik "Catat ongkir" di samping nota pada daftar Nota. Ongkir tidak dicetak di nota dan langsung masuk piutang pembeli.',
       ],
     },
     {

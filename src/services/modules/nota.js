@@ -79,12 +79,15 @@ export const notaApi = {
       items: input.items.map((item) => ({ product_id: item.productId, qty: item.qty })),
     };
     if (input.tokoId) body.customer_id = input.tokoId;
-    else {
-      body.buyer_name = input.pelanggan.trim();
-      body.buyer_type = input.jenisUmum ?? 'perorangan';
-    }
+    else body.buyer_name = input.pelanggan.trim();
     if (input.metode === 'tempo') body.term_days = input.tempoHari;
-    if (input.ongkir > 0) body.shipping_cost = input.ongkir;
     return toNota(await http.post('/invoices', body));
+  },
+
+  // Catat/ubah ongkir setelah barang dikirim; masuk piutang pembeli.
+  async catatOngkir(id, ongkir, jenisUmum) {
+    const body = { shipping_cost: ongkir };
+    if (jenisUmum) body.buyer_type = jenisUmum;
+    return toNota(await http.put(`/invoices/${encodeURIComponent(id)}/shipping`, body));
   },
 };

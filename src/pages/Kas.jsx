@@ -118,7 +118,7 @@ function KasModal({ entry, onClose, onSaved }) {
               <Link to="/piutang" onClick={onClose} className="font-semibold underline underline-offset-2">
                 menu Piutang
               </Link>{' '}
-              → tombol <b>Bayar</b>. Kas akan terisi otomatis.
+              → tombol <b>Pelunasan</b>. Kas akan terisi otomatis.
             </span>
           </p>
         )}

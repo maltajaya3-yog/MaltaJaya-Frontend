@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Eye, Plus, Search } from 'lucide-react';
+import { Eye, Plus, Search, Truck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useResource } from '../hooks/useResource';
 import { useDebounced } from '../hooks/useDebounced';
 import { api } from '../services/api';
 import { angka, rupiah, tanggal } from '../lib/format';
-import { AsyncContent, Badge, ButtonLink, Card, EmptyState, Input, PageHeader, Pagination, Select, TableWrap } from '../components/ui';
+import { AsyncContent, Badge, Button, ButtonLink, Card, EmptyState, Input, PageHeader, Pagination, Select, TableWrap } from '../components/ui';
 import { NOTA_STATUS_OPTIONS, NotaStatus } from '../components/StatusBadge';
+import { OngkirModal } from '../features/nota/OngkirModal';
 
 export default function NotaList() {
   const { can } = useAuth();
@@ -14,6 +15,8 @@ export default function NotaList() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
+  const [ongkirNota, setOngkirNota] = useState(null);
+  const canOngkir = can('nota.create');
   const debouncedQ = useDebounced(q);
   const resource = useResource(() => api.nota.listPage({ q: debouncedQ, status, page, limit }), [debouncedQ, status, page, limit]);
 
@@ -80,14 +83,24 @@ export default function NotaList() {
                           <Badge tone={n.metode === 'tempo' ? 'brand' : 'neutral'}>{n.metode === 'tempo' ? 'Tempo' : 'Tunai'}</Badge>
                         </td>
                         <td className="num">{angka(n.jumlahItem)}</td>
-                        <td className="num font-medium">{rupiah(n.total)}</td>
+                        <td className="num font-medium">
+                          {rupiah(n.ongkirPiutang ? n.subtotal : n.total)}
+                          {n.ongkirPiutang && <span className="block text-xs font-normal text-slate-500">+ ongkir {rupiah(n.ongkir)}</span>}
+                        </td>
                         <td>
                           <NotaStatus status={n.status} />
                         </td>
                         <td className="whitespace-nowrap">
+                          <div className="flex justify-end gap-2">
+                          {canOngkir && !(n.ongkir > 0 && !n.ongkirPiutang) && (
+                            <Button variant="secondary" size="sm" onClick={() => setOngkirNota(n)} aria-label={`${n.ongkir > 0 ? 'Ubah' : 'Catat'} ongkir nota ${n.no}`}>
+                              <Truck className="size-3.5" aria-hidden="true" /> {n.ongkir > 0 ? 'Ubah ongkir' : 'Catat ongkir'}
+                            </Button>
+                          )}
                           <ButtonLink to={`/nota/${n.id}`} variant="secondary" size="sm" aria-label={`Lihat detail nota ${n.no}`}>
                             <Eye className="size-3.5" aria-hidden="true" /> Lihat detail
                           </ButtonLink>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -102,6 +115,16 @@ export default function NotaList() {
           }
         </AsyncContent>
       </Card>
+      {ongkirNota && (
+        <OngkirModal
+          nota={ongkirNota}
+          onClose={() => setOngkirNota(null)}
+          onSaved={() => {
+            setOngkirNota(null);
+            resource.reload();
+          }}
+        />
+      )}
     </>
   );
 }
