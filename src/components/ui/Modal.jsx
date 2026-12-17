@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { cx } from '../../lib/cx';
 import { ConfirmContext } from '../../context/confirmContextObject';
 
-const SIZES = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl' };
+const SIZES = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
 
 // Perilaku dialog (fokus terkunci di dalam, Esc, klik latar, kunci scroll, tumpukan dialog, aria) dari
 // Radix Dialog yang headless; seluruh tampilan tetap class Tailwind milik sistem desain kita sendiri.

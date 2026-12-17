@@ -39,14 +39,14 @@ const PANDUAN = {
       langkah: [
         'Buka menu Produksi. Tab "Kebutuhan produksi" berisi patung yang perlu dibuat.',
         'Klik "Kerjakan" pada kebutuhan, atau "Catat batch" di tab Batch untuk produksi biasa.',
-        'Pilih perajin dan jumlah patung yang dibuat. Batch masuk ke antrean QC.',
+        'Isi patung dan jumlahnya, lalu kirim ke QC. Perajin tidak perlu dipilih; QC yang mencatatnya per proses.',
       ],
     },
     {
       judul: 'Patung yang perlu perbaikan',
       langkah: [
-        'Patung yang belum lolos QC tampil dengan status "Perlu perbaikan" di tab Batch.',
-        'Setelah diperbaiki, klik "Selesai diperbaiki" agar patung kembali ke antrean QC.',
+        'Unit yang dikembalikan QC tampil di tab "Perbaikan", lengkap dengan prosesnya (Cetak, Prodo, Cat, Rias, Plastik) dan catatan QC.',
+        'Setelah diperbaiki, klik "Selesai diperbaiki" agar unit kembali ke antrean QC di proses yang sama.',
       ],
     },
   ],
@@ -54,10 +54,11 @@ const PANDUAN = {
     {
       judul: 'Memeriksa patung',
       langkah: [
-        'Buka menu Quality Control. Antrean berisi batch yang menunggu pemeriksaan.',
-        'Klik "Periksa", lalu isi jumlah yang lolos dan yang perlu perbaikan.',
-        'Patung yang lolos langsung menambah stok barang jadi dan dihitung untuk gaji borongan perajin.',
-        'Patung yang perlu perbaikan dikembalikan ke bagian Produksi dan tidak menambah stok.',
+        'Buka menu Quality Control. Setiap batch diperiksa di 5 proses: Cetak, Prodo, Cat, Rias, dan Plastik.',
+        'Klik "Periksa". Untuk Cetak, Prodo, dan Cat pilih perajinnya (bisa lebih dari satu, klik "Tambah perajin") lalu isi lolos dan perbaikan masing-masing. Rias dan Plastik cukup diisi totalnya.',
+        'Kekurangan tiap proses = jumlah batch − yang sudah lolos. Unit perbaikan dikirim ke Produksi dan tidak mengurangi kekurangan sampai diperiksa ulang dan lolos.',
+        'Lolos Cetak, Prodo, dan Cat dihitung untuk gaji borongan perajinnya. Lolos Plastik menambah stok barang jadi.',
+        'Batch tetap di antrean sampai kelima proses lolos semua, lalu pindah ke Riwayat QC dan detailnya bisa dibuka.',
       ],
     },
   ],
@@ -66,8 +67,8 @@ const PANDUAN = {
       judul: 'Produksi',
       langkah: [
         'Di menu Produksi, Owner & Manajer bisa mengajukan kebutuhan sekaligus mengerjakannya seperti bagian Produksi.',
-        'Klik "Kerjakan" pada kebutuhan atau "Catat batch" di tab Batch, lalu pilih perajin dan jumlah patung.',
-        'Batch tetap diperiksa QC dulu. Hanya patung yang lolos yang menambah stok dan masuk gaji borongan.',
+        'Klik "Kerjakan" pada kebutuhan atau "Catat batch" di tab Batch, lalu isi patung dan jumlahnya.',
+        'QC memeriksa 5 proses (Cetak, Prodo, Cat, Rias, Plastik) dan mencatat perajin per proses. Unit perbaikan muncul di tab Perbaikan.',
       ],
     },
     {

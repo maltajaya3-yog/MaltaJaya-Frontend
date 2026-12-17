@@ -3,6 +3,7 @@
 
 import { cleanText } from '../../lib/validate';
 import { http } from '../http';
+import { clearPerajinCache } from './productionQc';
 
 export const JENIS_KARYAWAN = Object.freeze({
   borongan: 'Perajin borongan',
@@ -77,10 +78,14 @@ export const karyawanApi = {
   },
 
   async create(input) {
-    return toKaryawan(await http.post('/employees', toBody(input)));
+    const k = toKaryawan(await http.post('/employees', toBody(input)));
+    clearPerajinCache();
+    return k;
   },
 
   async update(id, changes) {
-    return toKaryawan(await http.patch(`/employees/${encodeURIComponent(id)}`, toBody(changes)));
+    const k = toKaryawan(await http.patch(`/employees/${encodeURIComponent(id)}`, toBody(changes)));
+    clearPerajinCache();
+    return k;
   },
 };

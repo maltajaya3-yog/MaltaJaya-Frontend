@@ -24,6 +24,40 @@ function toBatch(row) {
     status: statuses[row.qc_status],
     kebutuhanId: row.requirement_id ?? null,
     kebutuhanNo: row.requirement_code ?? null,
+    // Batch per proses (Cetak, Prodo, Cat, Rias, Plastik). Batch lama: usesStages = false.
+    usesStages: Boolean(row.uses_stages),
+    proses: (row.stages ?? []).map((s) => ({ kode: s.stage, label: LABEL_PROSES[s.stage], lolos: s.passed_qty, perbaikan: s.rework_qty })),
+    selesaiPada: row.completed_at ?? null,
+  };
+}
+
+export const PROSES = Object.freeze([
+  { kode: 'cetak', label: 'Cetak', borongan: true },
+  { kode: 'prodo', label: 'Prodo', borongan: true },
+  { kode: 'cat', label: 'Cat', borongan: true },
+  { kode: 'rias', label: 'Rias', borongan: false },
+  { kode: 'plastik', label: 'Plastik', borongan: false },
+]);
+const LABEL_PROSES = Object.fromEntries(PROSES.map((p) => [p.kode, p.label]));
+
+/** Detail batch per proses: ringkasan, rincian perajin, dan riwayat kejadian. */
+function toTahapan({ batch, stages, events }) {
+  return {
+    batch: {
+      id: batch.id, no: batch.batch_code, tanggal: batch.production_date, kode: batch.product_sku, nama: batch.product_name,
+      ukuran: batch.product_size ?? '', qty: batch.produced_qty, kebutuhanNo: batch.requirement_code ?? null,
+      selesai: batch.completed, selesaiPada: batch.completed_at ?? null, usesStages: batch.uses_stages,
+    },
+    proses: stages.map((s) => ({
+      kode: s.stage, label: s.label, borongan: s.borongan, target: s.target, lolos: s.passed_qty, perbaikan: s.rework_qty,
+      kurang: s.remaining_qty, bisaDiperiksa: s.available_qty,
+      perajin: s.workers.map((w) => ({ id: w.employee_id, nama: w.employee_name, kode: w.employee_code, lolos: w.passed_qty, perbaikan: w.rework_qty })),
+    })),
+    kejadian: events.map((e) => ({
+      id: e.id, jenis: e.event_type === 'inspection' ? 'pemeriksaan' : 'perbaikan_selesai', proses: LABEL_PROSES[e.stage],
+      perajin: e.employee_name, lolos: e.passed_qty, perbaikan: e.rework_qty, diperbaiki: e.repaired_qty,
+      catatan: e.notes, oleh: e.actor_name ?? '–', tanggal: e.operation_date, waktu: e.created_at,
+    })),
   };
 }
 
@@ -78,15 +112,29 @@ async function listAll(path, filters = {}) {
   return [first, ...rest].flatMap((result) => result.items);
 }
 
+// Cache daftar perajin; dikosongkan saat data karyawan diubah (lihat clearPerajinCache).
+const PERAJIN_TTL_MS = 5 * 60 * 1000;
+let perajinCache = null;
+export function clearPerajinCache() {
+  perajinCache = null;
+}
+
 export const produksiApi = {
   async batches() {
     return (await listAll(root)).map(toBatch);
   },
 
-  async perajin() {
-    return (await listAll(root + '/artisans')).map((row) => ({
-      id: row.id, kode: row.employee_code, nama: row.full_name,
-    }));
+  /** Daftar perajin borongan aktif. Di-cache 5 menit (jarang berubah) agar form QC/Produksi cepat dibuka. */
+  async perajin({ fresh = false } = {}) {
+    if (!fresh && perajinCache && Date.now() - perajinCache.at < PERAJIN_TTL_MS) return perajinCache.promise;
+    const promise = listAll(root + '/artisans').then((rows) =>
+      rows.map((row) => ({ id: row.id, kode: row.employee_code, nama: row.full_name, bagian: row.team_group ?? '' })),
+    );
+    perajinCache = { at: Date.now(), promise };
+    promise.catch(() => {
+      perajinCache = null;
+    });
+    return promise;
   },
 
   async createBatch({ productId, perajinId, qty, kebutuhanId = null }) {
@@ -159,11 +207,61 @@ export const produksiApi = {
   finishRepair(batchId, qty, action) {
     return http.post(batchPath(batchId, 'rework-complete'), { ...action, repaired_qty: qty });
   },
+
+  /** Unit yang sedang diperbaiki per proses (batch per proses). */
+  async perbaikanProses() {
+    return (await http.get(root + '/stage-rework')).map((r) => ({
+      id: `${r.batch_id}:${r.stage}`, batchId: r.batch_id, no: r.batch_code, kode: r.product_sku, nama: r.product_name,
+      ukuran: r.product_size ?? '', kebutuhanNo: r.requirement_code ?? null, proses: r.stage, prosesLabel: r.stage_label,
+      qty: r.rework_qty, catatan: r.last_note, sejak: r.last_rework_at,
+    }));
+  },
+
+  /** Perbaikan satu proses selesai → unit kembali bisa diperiksa QC. */
+  async finishStageRepair(batchId, proses, qty, action) {
+    return toTahapan(await http.post(batchPath(batchId, 'stages/rework-complete'), { ...action, stage: proses, repaired_qty: qty }));
+  },
 };
 
 export const qcApi = {
   async antrean() {
     return (await listAll(root, { queue: 'pending' })).map(toBatch);
+  },
+
+  async perajin() {
+    return produksiApi.perajin();
+  },
+
+  async tahapan(batchId) {
+    return toTahapan(await http.get(batchPath(batchId, 'stages')));
+  },
+
+  /** entri: [{ proses, perajinId?, lolos, perbaikan, catatan? }] — disimpan sekaligus. */
+  async inspectProses(batchId, entri, action) {
+    return toTahapan(await http.post(batchPath(batchId, 'stages/inspect'), {
+      ...action,
+      entries: entri.map((e) => ({
+        stage: e.proses, employee_id: e.perajinId || null, passed_qty: e.lolos, rework_qty: e.perbaikan,
+        notes: cleanText(e.catatan, 200) || null,
+      })),
+    }));
+  },
+
+  /** Batch yang kelima prosesnya sudah lolos (riwayat QC). Hasil: { rows, total, totalPages }. */
+  async batchSelesai({ dari = '', sampai = '', page = 1, limit = 10 } = {}) {
+    const params = { page, limit };
+    if (dari) params.from = dari;
+    if (sampai) params.to = sampai;
+    const { items, meta } = await http.get(root + '/completed', { params, withMeta: true });
+    return {
+      rows: items.map((r) => ({
+        id: r.id, no: r.batch_code, tanggal: r.production_date, selesaiPada: r.completed_at, kode: r.product_sku,
+        nama: r.product_name, ukuran: r.product_size ?? '', qty: r.produced_qty, kebutuhanNo: r.requirement_code ?? null,
+        jumlahPerajin: r.artisan_count, totalPerbaikan: r.total_rework_qty,
+      })),
+      total: meta?.total ?? items.length,
+      totalPages: Math.max(1, meta?.total_pages ?? 1),
+    };
   },
 
   /**
