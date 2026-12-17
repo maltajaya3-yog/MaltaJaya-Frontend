@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext';
 import { useResource } from '../hooks/useResource';
 import { useLocalPage } from '../hooks/usePaged';
 import { api } from '../services/api';
+import { KategoriCombobox } from '../features/kas/KategoriCombobox';
 import { monthKey, todayISO } from '../lib/date';
 import { rupiah, tanggal } from '../lib/format';
 import { cx } from '../lib/cx';
@@ -36,100 +37,6 @@ const KATEGORI_BAWAAN = {
   keluar: [{ kode: 'paket_cod', label: 'Paket COD' }, { kode: 'operasional', label: 'Operasional' }, { kode: 'lainnya', label: 'Pengeluaran lain' }],
   masuk: [{ kode: 'lainnya', label: 'Pemasukan lain' }],
 };
-
-/** Pilih kategori + tambah kategori baru (dan hapus kategori buatan yang belum dipakai). */
-function KategoriField({ jenis, value, onChange, daftar, onReload }) {
-  const toast = useToast();
-  const [menambah, setMenambah] = useState(false);
-  const [nama, setNama] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const pilihan = daftar[jenis];
-  const terpilih = pilihan.find((k) => k.kode === value);
-
-  async function simpan() {
-    if (busy) return;
-    const label = cleanText(nama, 60);
-    if (label.length < 2) {
-      setError('Nama kategori minimal 2 huruf.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const baru = await toast.promise(api.kas.tambahKategori(jenis, label), { loading: 'Menambah kategori…', success: `Kategori "${label}" ditambahkan.` });
-      await onReload();
-      onChange(baru.code);
-      setMenambah(false);
-      setNama('');
-      setError('');
-    } catch (err) {
-      if (err.status === 409) setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function hapus() {
-    if (busy || !terpilih?.buatan) return;
-    setBusy(true);
-    try {
-      await toast.promise(api.kas.hapusKategori(terpilih.kode), { loading: 'Menghapus kategori…', success: `Kategori "${terpilih.label}" dihapus.` });
-      await onReload();
-      onChange(pilihan.find((k) => k.kode !== terpilih.kode)?.kode ?? 'lainnya');
-    } catch {
-      // pesan sudah tampil di toast
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Field label="Kategori" htmlFor="k-kategori" error={menambah ? error : undefined}>
-      <div className="flex gap-2">
-        <Select id="k-kategori" className="min-w-0 flex-1" value={value} onChange={(e) => onChange(e.target.value)}>
-          {pilihan.map((k) => (
-            <option key={k.kode} value={k.kode}>{k.label}</option>
-          ))}
-        </Select>
-        {terpilih?.buatan && !terpilih.dipakai && !menambah && (
-          <Button type="button" variant="secondary" onClick={hapus} disabled={busy} aria-label={`Hapus kategori ${terpilih.label}`} title="Hapus kategori ini">
-            <Trash2 className="size-4" aria-hidden="true" />
-          </Button>
-        )}
-        {!menambah && (
-          <Button type="button" variant="secondary" onClick={() => setMenambah(true)} title="Tambah kategori baru">
-            <Plus className="size-4" aria-hidden="true" /> Tambah
-          </Button>
-        )}
-      </div>
-      {menambah && (
-        <div className="mt-2 flex gap-2">
-          <Input
-            id="k-kategori-baru"
-            className="min-w-0 flex-1"
-            autoFocus
-            maxLength={60}
-            placeholder="Mis. Bahan baku"
-            value={nama}
-            onChange={(e) => setNama(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                simpan();
-              }
-              if (e.key === 'Escape') {
-                e.stopPropagation();
-                setMenambah(false);
-              }
-            }}
-          />
-          <Button type="button" onClick={simpan} loading={busy}>Simpan</Button>
-          <Button type="button" variant="secondary" onClick={() => { setMenambah(false); setNama(''); setError(''); }} disabled={busy}>Batal</Button>
-        </div>
-      )}
-    </Field>
-  );
-}
 
 /** Tambah transaksi manual, atau ubah transaksi manual bila `entry` diberikan. */
 function KasModal({ entry, onClose, onSaved }) {
@@ -193,13 +100,16 @@ function KasModal({ entry, onClose, onSaved }) {
             <option value="masuk">Pemasukan</option>
           </Select>
         </Field>
-        <KategoriField
-          jenis={form.jenis}
-          value={form.kategori}
-          onChange={(kategori) => setForm((f) => ({ ...f, kategori }))}
-          daftar={daftar}
-          onReload={kategoriRes.reload}
-        />
+        <Field label="Kategori" htmlFor="k-kategori">
+          <KategoriCombobox
+            id="k-kategori"
+            jenis={form.jenis}
+            pilihan={daftar[form.jenis]}
+            value={form.kategori}
+            onChange={(kategori) => setForm((f) => ({ ...f, kategori }))}
+            onReload={kategoriRes.reload}
+          />
+        </Field>
         {form.jenis === 'masuk' && (
           <p className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 sm:col-span-2">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
