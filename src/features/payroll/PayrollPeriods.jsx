@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Eye, Pencil, Wallet } from 'lucide-react';
+import { Archive, ArrowLeft, Eye, Pencil, Wallet } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useResource } from '../../hooks/useResource';
@@ -8,6 +8,7 @@ import { isIntInRange } from '../../lib/validate';
 import { AsyncContent, Badge, Button, ButtonLink, Card, EmptyState, Field, Input, invalidProps, LocalPaged, Modal, Notice, Select, TableWrap } from '../../components/ui';
 import { api } from '../../services/api';
 import { CreatePayrollDraft } from './CreatePayrollDraft';
+import { ArsipkanDialog } from '../arsip/ArsipkanDialog';
 
 const STATUS = {
   draft: ['Draf', 'neutral'],
@@ -208,12 +209,13 @@ function ConfirmPeriodPayment({ period, onClose, onSaved }) {
   );
 }
 
-function PeriodDetails({ id, canPay }) {
+function PeriodDetails({ id, canPay, onArchived }) {
   const toast = useToast();
   const resource = useResource(() => api.payrollPeriods.detail(id), [id]);
   const [confirming, setConfirming] = useState(null);
   const [bon, setBon] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [arsip, setArsip] = useState(null);
   const [recalculating, setRecalculating] = useState(false);
   const confirm = useConfirm();
   const visible = resource.loading || resource.error ? { ...resource, data: null } : resource;
@@ -267,6 +269,11 @@ function PeriodDetails({ id, canPay }) {
                     <Button onClick={() => setConfirming(period)} disabled={recalculating}>Catat pembayaran periode</Button>
                   )}
                   {cash && <ButtonLink to="/kas" variant="secondary">Buka Kas</ButtonLink>}
+                  {canPay && period.status === 'draft' && (
+                    <Button variant="dangerGhost" onClick={() => setArsip(period)} disabled={recalculating} title="Arsipkan draf payroll">
+                      <Archive className="size-4" aria-hidden="true" /> Arsipkan draf
+                    </Button>
+                  )}
                 </div>
               </div>
               <dl className="mx-5 mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-4">
@@ -352,6 +359,20 @@ function PeriodDetails({ id, canPay }) {
             setDetail(null);
           }}
           onClose={() => setDetail(null)}
+        />
+      )}
+      {arsip && (
+        <ArsipkanDialog
+          jenis="payroll"
+          id={arsip.id}
+          judul="draf payroll"
+          keterangan={arsip.period_name}
+          catatan="Draf dan slip gajinya disembunyikan. Absensi dan hasil QC tidak berubah, jadi periode ini bisa dibuat ulang."
+          onClose={() => setArsip(null)}
+          onDone={() => {
+            setArsip(null);
+            onArchived?.();
+          }}
         />
       )}
       {bon && (
@@ -533,7 +554,17 @@ export function PayrollPeriods({ canPay, selected, onSelect: setSelected }) {
         {(list) => {
           const period = selected && list.find(({ id }) => id === selected);
           if (period) {
-            return <PeriodDetails key={`${period.id}-${versi}`} id={period.id} canPay={canPay} />;
+            return (
+              <PeriodDetails
+                key={`${period.id}-${versi}`}
+                id={period.id}
+                canPay={canPay}
+                onArchived={() => {
+                  setSelected(null);
+                  resource.reload();
+                }}
+              />
+            );
           }
           if (list.length === 0) return <Card><EmptyState title="Belum ada rekap payroll tersimpan" /></Card>;
 

@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { ArrowLeftRight, Pencil, Plus } from 'lucide-react';
+import { Archive, ArrowLeftRight, Pencil, Plus } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
-import { useConfirm } from '../../context/ConfirmContext';
 import { useResource } from '../../hooks/useResource';
 import { rupiah } from '../../lib/format';
 import { cleanText, isIntInRange } from '../../lib/validate';
 import { AsyncContent, Badge, Button, Card, EmptyState, Field, Input, invalidProps, LocalPaged, Modal, Select, TableWrap } from '../../components/ui';
 import { api } from '../../services/api';
+import { ArsipkanDialog } from '../arsip/ArsipkanDialog';
 import { BAGIAN, bagianKaryawan, JENIS_KARYAWAN, labelJenis, PREMI_HARIAN_DEFAULT, usulanTarifLembur } from '../../services/modules/karyawan';
 
 const KODE_PATTERN = /^[A-Z0-9._-]{2,32}$/;
@@ -237,14 +237,13 @@ function KaryawanForm({ karyawan, onClose, onSaved }) {
 }
 
 export function Employees() {
-  const toast = useToast();
   const [jenis, setJenis] = useState('');
-  const [status, setStatus] = useState('active');
+  // Nonaktifkan diganti Arsipkan: daftar hanya menampilkan karyawan aktif (yang diarsipkan ada di menu Arsip).
+  const status = 'active';
   const [cari, setCari] = useState('');
   const [query, setQuery] = useState('');
   const [modal, setModal] = useState(null);
-  const [toggling, setToggling] = useState(null);
-  const confirm = useConfirm();
+  const [arsip, setArsip] = useState(null);
   const [pindah, setPindah] = useState(null);
   // Filter "borongan:Cetak", "harian:Rias" dsb. = jenis dari backend lalu disaring per bagian di sisi klien.
   const [jenisApi, bagianFilter] = jenis.split(':');
@@ -255,31 +254,6 @@ export function Employees() {
         .then((rows) => (bagianFilter ? rows.filter((k) => bagianKaryawan(jenisApi, k.kelompok) === bagianFilter) : rows)),
     [jenis, status, query],
   );
-
-  async function toggleAktif(k) {
-    if (
-      k.aktif &&
-      !(await confirm({
-        tone: 'danger',
-        title: `Nonaktifkan ${k.nama}?`,
-        message: 'Karyawan nonaktif tidak muncul di absensi dan tidak ikut dihitung di draf payroll berikutnya. Riwayat lamanya tetap tersimpan.',
-        confirmLabel: 'Nonaktifkan',
-      }))
-    )
-      return;
-    setToggling(k.id);
-    try {
-      await toast.promise(api.karyawan.update(k.id, { aktif: !k.aktif }), {
-        loading: k.aktif ? 'Menonaktifkan…' : 'Mengaktifkan…',
-        success: k.aktif ? `${k.nama} dinonaktifkan.` : `${k.nama} diaktifkan kembali.`,
-      });
-      list.reload();
-    } catch {
-      // ditampilkan oleh toast
-    } finally {
-      setToggling(null);
-    }
-  }
 
   return (
     <Card
@@ -317,11 +291,6 @@ export function Employees() {
             ),
           )}
         </Select>
-        <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-9 w-36">
-          <option value="active">Aktif</option>
-          <option value="inactive">Nonaktif</option>
-          <option value="all">Semua status</option>
-        </Select>
       </form>
 
       <AsyncContent resource={list}>
@@ -342,7 +311,6 @@ export function Employees() {
                         <th className="num">Tarif harian</th>
                         <th className="num">Lembur/jam</th>
                         <th className="num">Premi/hari</th>
-                        <th>Status</th>
                         <th className="w-0" />
                       </tr>
                     </thead>
@@ -360,9 +328,6 @@ export function Employees() {
                           <td className="num">{k.jenis === 'borongan' ? '–' : rupiah(k.tarifLembur)}</td>
                           <td className="num">{k.jenis === 'borongan' ? '–' : rupiah(k.premiHarian)}</td>
                           <td>
-                            <Badge tone={k.aktif ? 'success' : 'neutral'}>{k.aktif ? 'Aktif' : 'Nonaktif'}</Badge>
-                          </td>
-                          <td>
                             <div className="flex justify-end gap-1.5">
                               <Button size="sm" variant="ghost" onClick={() => setModal({ karyawan: k })} aria-label={`Ubah ${k.nama}`}>
                                 <Pencil className="size-3.5" aria-hidden="true" /> Ubah
@@ -372,8 +337,8 @@ export function Employees() {
                                   <ArrowLeftRight className="size-3.5" aria-hidden="true" /> Pindah jenis
                                 </Button>
                               )}
-                              <Button size="sm" variant="secondary" loading={toggling === k.id} onClick={() => toggleAktif(k)}>
-                                {k.aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                              <Button size="sm" variant="dangerGhost" onClick={() => setArsip(k)} aria-label={`Arsipkan ${k.nama}`}>
+                                <Archive className="size-3.5" aria-hidden="true" /> Arsipkan
                               </Button>
                             </div>
                           </td>
@@ -387,6 +352,21 @@ export function Employees() {
           )
         }
       </AsyncContent>
+
+      {arsip && (
+        <ArsipkanDialog
+          jenis="employee"
+          id={arsip.id}
+          judul={arsip.nama}
+          keterangan={`${arsip.kode} · ${labelJenis(arsip)}`}
+          catatan="Karyawan disembunyikan dari daftar, absensi, dan QC. Riwayat absensi dan slip gaji lamanya tetap tersimpan."
+          onClose={() => setArsip(null)}
+          onDone={() => {
+            setArsip(null);
+            list.reload();
+          }}
+        />
+      )}
 
       {pindah && (
         <PindahJenisModal

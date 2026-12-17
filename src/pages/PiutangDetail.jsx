@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Banknote } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Archive, ArrowLeft, Banknote } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useResource } from '../hooks/useResource';
 import { useLocalPage } from '../hooks/usePaged';
@@ -8,6 +8,7 @@ import { api } from '../services/api';
 import { rupiah, tanggal } from '../lib/format';
 import { AsyncContent, Button, ButtonLink, Card, EmptyState, PageHeader, StatCard, TablePager, TableWrap } from '../components/ui';
 import { BayarModal } from '../features/piutang/BayarModal';
+import { ArsipkanDialog } from '../features/arsip/ArsipkanDialog';
 import { NotaStatus } from '../components/StatusBadge';
 
 function NotaTerbukaTable({ rows, canPay, disabled, onPay }) {
@@ -38,6 +39,7 @@ function NotaTerbukaTable({ rows, canPay, disabled, onPay }) {
                   <Link to={`/nota/${n.id}`} className="font-mono text-xs font-medium text-brand-700 hover:underline">
                     {n.no}
                   </Link>
+                  {n.hanyaOngkir && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Ongkir</span>}
                 </td>
                 <td className="whitespace-nowrap">{tanggal(n.tanggal)}</td>
                 <td className="whitespace-nowrap">{tanggal(n.jatuhTempo)}</td>
@@ -105,6 +107,8 @@ export default function PiutangDetail() {
   const { can } = useAuth();
   const canPay = can('keuangan.edit');
   const [payment, setPayment] = useState(null);
+  const [arsip, setArsip] = useState(false);
+  const navigate = useNavigate();
   const resource = useResource(() => api.piutang.ledger(tokoId), [tokoId]);
 
   return (
@@ -113,9 +117,21 @@ export default function PiutangDetail() {
         title={resource.data?.toko.nama ?? 'Buku piutang'}
         description={resource.data ? `${resource.data.toko.kota}${resource.data.toko.telepon ? ` · ${resource.data.toko.telepon}` : ''}` : undefined}
         actions={
-          <ButtonLink to="/piutang" variant="ghost">
-            <ArrowLeft className="size-4" aria-hidden="true" /> Semua toko
-          </ButtonLink>
+          <>
+            <ButtonLink to="/piutang" variant="ghost">
+              <ArrowLeft className="size-4" aria-hidden="true" /> Semua toko
+            </ButtonLink>
+            {canPay && resource.data && (
+              <Button
+                variant="secondary"
+                onClick={() => setArsip(true)}
+                disabled={resource.data.sisa > 0}
+                title={resource.data.sisa > 0 ? 'Lunasi sisa piutang dulu sebelum diarsipkan' : undefined}
+              >
+                <Archive className="size-4" aria-hidden="true" /> Arsipkan
+              </Button>
+            )}
+          </>
         }
       />
       <AsyncContent resource={resource}>
@@ -144,6 +160,17 @@ export default function PiutangDetail() {
                   <BukuTable rows={buku} />
                 )}
               </Card>
+              {arsip && (
+                <ArsipkanDialog
+                  jenis="customer"
+                  id={tokoId}
+                  judul={resource.data.toko.nama}
+                  keterangan={resource.data.toko.kode}
+                  catatan="Pelanggan tidak muncul lagi di daftar piutang dan pilihan nota. Nota dan buku piutang lamanya tetap tersimpan."
+                  onClose={() => setArsip(false)}
+                  onDone={() => navigate('/piutang', { replace: true })}
+                />
+              )}
               {canPay && payment?.tokoId === tokoId && (
                 <BayarModal
                   key={payment.notaId}

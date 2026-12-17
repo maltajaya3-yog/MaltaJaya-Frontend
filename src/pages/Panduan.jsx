@@ -23,6 +23,7 @@ const PANDUAN = {
         'Klik "Ajukan kekurangan ke Produksi" agar jumlah yang kurang dicatat sebagai kebutuhan produksi.',
         'Klik "Sesuaikan jumlah ke stok" untuk mengirim jumlah yang tersedia dulu, lalu simpan nota.',
         'Kebutuhan produksi juga bisa diajukan manual dari menu Produksi, tab "Kebutuhan produksi". Kebutuhan yang belum dikerjakan masih bisa dibatalkan.',
+        'Untuk restock langsung ke perajin, klik "Kerjakan" pada kebutuhan atau "Catat batch" di tab Batch, lalu isi patung dan jumlahnya.',
       ],
     },
     {

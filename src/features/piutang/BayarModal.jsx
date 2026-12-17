@@ -167,7 +167,7 @@ export function BayarModal({ tokoList, tokoId: initialTokoId = '', notaId: initi
           <>
             <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 text-sm">
               <div className="bg-slate-50 px-3 py-2">
-                <dt className="text-xs text-slate-500">Total nota</dt>
+                <dt className="text-xs text-slate-500">{nota.hanyaOngkir ? 'Ongkir nota' : 'Total tagihan'}</dt>
                 <dd className="font-medium tabular-nums">{rupiah(nota.total)}</dd>
               </div>
               <div className="bg-slate-50 px-3 py-2">

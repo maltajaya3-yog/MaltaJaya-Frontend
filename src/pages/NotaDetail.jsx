@@ -48,7 +48,10 @@ function LogoMalta({ className }) {
 
 function NotaSheet({ nota }) {
   const baris = nota.items.map((it) => ({ key: it.id, qty: angka(it.qty), kode: it.kode, nama: it.nama, harga: angka(it.harga), jumlah: angka(it.subtotal) }));
-  if (nota.ongkir > 0) baris.push({ key: 'ongkir', qty: '', kode: '', nama: 'ONGKOS KIRIM', harga: '', jumlah: angka(nota.ongkir) });
+  // Ongkir nota baru ditagihkan lewat piutang toko, jadi tidak dicetak. Nota lama yang ongkirnya ikut total tetap dicetak.
+  const ongkirDicetak = nota.ongkir > 0 && !nota.ongkirPiutang;
+  if (ongkirDicetak) baris.push({ key: 'ongkir', qty: '', kode: '', nama: 'ONGKOS KIRIM', harga: '', jumlah: angka(nota.ongkir) });
+  const totalCetak = ongkirDicetak ? nota.total : nota.subtotal;
   const kosong = Math.max(0, MIN_BARIS - baris.length);
   const cell = 'border border-slate-900 px-1.5 py-[3px]';
 
@@ -122,9 +125,10 @@ function NotaSheet({ nota }) {
       <div className="mt-2 flex break-inside-avoid items-start justify-between gap-4">
         <div className="text-[11px] text-slate-600">
           {nota.metode === 'tempo' && <p>Pembayaran tempo, jatuh tempo {tanggalPanjang(nota.jatuhTempo)}</p>}
+          {!ongkirDicetak && <p className="font-medium text-slate-900">NB : Total belum termasuk ongkos kirim</p>}
           {nota.catatan && <p>Catatan: {nota.catatan}</p>}
         </div>
-        <p className="min-w-[110px] border-2 border-slate-900 px-2 py-0.5 text-right text-[14px] tabular-nums">{angka(nota.total)}</p>
+        <p className="min-w-[110px] border-2 border-slate-900 px-2 py-0.5 text-right text-[14px] tabular-nums">{angka(totalCetak)}</p>
       </div>
     </article>
   );
@@ -154,9 +158,14 @@ export default function NotaDetail() {
             <div className="flex flex-wrap items-center gap-2 print:hidden">
               <NotaStatus status={nota.status} />
               <Badge tone={nota.metode === 'tempo' ? 'brand' : 'neutral'}>{nota.metode === 'tempo' ? 'Tempo' : 'Tunai'}</Badge>
-              {nota.metode === 'tempo' && can('keuangan.view') && (
+              {(nota.metode === 'tempo' || nota.ongkirPiutang) && can('keuangan.view') && (
                 <span className="text-sm text-slate-600">
                   Sisa piutang <strong className="tabular-nums">{rupiah(nota.sisa)}</strong>
+                </span>
+              )}
+              {nota.ongkirPiutang && (
+                <span className="text-sm text-slate-600">
+                  · Ongkir <strong className="tabular-nums">{rupiah(nota.ongkir)}</strong> masuk piutang pembeli (tidak dicetak di nota)
                 </span>
               )}
             </div>
@@ -165,7 +174,7 @@ export default function NotaDetail() {
               <NotaSheet nota={nota} />
             </div>
 
-            {nota.metode === 'tempo' && can('keuangan.view') && (
+            {(nota.metode === 'tempo' || nota.ongkirPiutang) && can('keuangan.view') && (
               <Card title="Riwayat pembayaran" className="print:hidden">
                 {nota.pembayaran.length === 0 ? (
                   <p className="px-4 py-6 text-center text-sm text-slate-500">Belum ada pembayaran untuk nota ini.</p>

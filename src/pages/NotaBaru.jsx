@@ -106,6 +106,8 @@ function NotaForm({ patung, tokoAwal }) {
   const [metode, setMetode] = useState('tempo');
   const [tempoHari, setTempoHari] = useState('60');
   const [catatan, setCatatan] = useState('');
+  const [ongkir, setOngkir] = useState('');
+  const [jenisUmum, setJenisUmum] = useState('perorangan');
   const [lines, setLines] = useState(() => [newLine()]);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -134,7 +136,7 @@ function NotaForm({ patung, tokoAwal }) {
   });
   const isiBelumDisimpan =
     !saving &&
-    (Boolean(tokoId) || Boolean(pelanggan.trim()) || Boolean(catatan.trim()) || lines.some((l) => l.kode.trim() || String(l.qty ?? '').trim()));
+    (Boolean(tokoId) || Boolean(pelanggan.trim()) || Boolean(catatan.trim()) || Boolean(ongkir.trim()) || lines.some((l) => l.kode.trim() || String(l.qty ?? '').trim()));
   useLeaveGuard(isiBelumDisimpan);
   const total = rows.reduce((sum, row) => sum + (row.patung?.harga ?? 0) * row.qtyNum, 0);
   const adaKekurangan = rows.some((row) => row.kurang > 0);
@@ -210,6 +212,7 @@ function NotaForm({ patung, tokoAwal }) {
     if (tipe === 'toko' && !tokoId) e.tokoId = 'Pilih toko rekanan.';
     if (tipe === 'umum' && !cleanText(pelanggan, 80)) e.pelanggan = 'Isi nama pelanggan.';
     if (metode === 'tempo' && !isIntInRange(tempoHari, 7, 180)) e.tempoHari = 'Tempo 7–180 hari.';
+    if (ongkir.trim() && !isIntInRange(ongkir, 0, 1_000_000_000)) e.ongkir = 'Isi ongkir 0 atau lebih.';
     const filled = rows.filter((r) => r.kodeNorm || r.qty);
     if (filled.length === 0) e.items = 'Tambahkan minimal satu barang.';
     filled.forEach((r) => {
@@ -229,6 +232,8 @@ function NotaForm({ patung, tokoAwal }) {
         pelanggan: tipe === 'umum' ? pelanggan : null,
         metode,
         tempoHari: Number(tempoHari),
+        ongkir: Number(ongkir) || 0,
+        jenisUmum,
         catatan,
         items: rows.filter((r) => r.patung && r.qtyNum).map((r) => ({ productId: r.patung.id, qty: r.qtyNum })),
       };
@@ -264,6 +269,7 @@ function NotaForm({ patung, tokoAwal }) {
         ['Barang', `${terisi.length} baris · ${angka(terisi.reduce((n, r) => n + r.qtyNum, 0))} pcs`],
         ['Pembayaran', metode === 'tempo' ? `Tempo ${tempoHari} hari` : 'Tunai'],
         ['Total', rupiah(total)],
+        ...(Number(ongkir) > 0 ? [['Ongkir (masuk piutang)', rupiah(Number(ongkir))]] : []),
       ],
       confirmLabel: 'Simpan & potong stok',
     });
@@ -319,9 +325,17 @@ function NotaForm({ patung, tokoAwal }) {
               </div>
             </Field>
           ) : (
-            <Field label="Nama pelanggan" htmlFor="n-pelanggan" error={errors.pelanggan} required className="sm:col-span-2">
-              <Input id="n-pelanggan" value={pelanggan} maxLength={80} onChange={(e) => setPelanggan(e.target.value)} placeholder="Mis. Paroki Santo Yusup" {...invalidProps('n-pelanggan', errors.pelanggan)} />
-            </Field>
+            <>
+              <Field label="Nama pelanggan" htmlFor="n-pelanggan" error={errors.pelanggan} required>
+                <Input id="n-pelanggan" value={pelanggan} maxLength={80} onChange={(e) => setPelanggan(e.target.value)} placeholder="Mis. Paroki Santo Yusup" {...invalidProps('n-pelanggan', errors.pelanggan)} />
+              </Field>
+              <Field label="Jenis" htmlFor="n-jenis-umum">
+                <Select id="n-jenis-umum" value={jenisUmum} onChange={(e) => setJenisUmum(e.target.value)}>
+                  <option value="perorangan">Perorangan</option>
+                  <option value="gereja">Gereja</option>
+                </Select>
+              </Field>
+            </>
           )}
         </Card>
 
@@ -344,6 +358,18 @@ function NotaForm({ patung, tokoAwal }) {
               </Field>
             )}
           </div>
+          <Field
+            label="Ongkir (Rp)"
+            htmlFor="n-ongkir"
+            error={errors.ongkir}
+            hint={
+              tipe === 'toko'
+                ? 'Tidak dicetak di nota. Masuk piutang toko, walaupun nota dibayar tunai.'
+                : 'Tidak dicetak di nota. Masuk piutang pembeli; pembeli otomatis terdaftar di menu Piutang.'
+            }
+          >
+            <Input id="n-ongkir" type="number" inputMode="numeric" min={0} step={1} placeholder="0" value={ongkir} onChange={(e) => setOngkir(e.target.value)} {...invalidProps('n-ongkir', errors.ongkir)} />
+          </Field>
         </Card>
       </div>
 

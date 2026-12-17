@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Hammer, Plus, Wrench, X } from 'lucide-react';
+import { Ban, Hammer, Plus, Wrench, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useResource } from '../hooks/useResource';
@@ -13,6 +13,7 @@ import { AsyncContent, Button, Card, EmptyState, Field, Input, invalidProps, Mod
 import { BatchStatus, KebutuhanStatus } from '../components/StatusBadge';
 import { RiwayatProduksi } from '../features/produksi/RiwayatProduksi';
 import { PerbaikanProses } from '../features/produksi/PerbaikanProses';
+import { ArsipkanDialog } from '../features/arsip/ArsipkanDialog';
 
 function KebutuhanModal({ patung, onClose, onSaved }) {
   const toast = useToast();
@@ -361,7 +362,11 @@ function KebutuhanTab({ data, filter, onFilter, canCreate, canWork, onCreate, on
   );
 }
 
-function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
+/** Batch belum diperiksa QC sama sekali: hanya batch seperti ini yang boleh dibatalkan (diarsipkan). */
+const belumDiperiksa = (b) =>
+  b.usesStages ? b.proses.every((p) => !p.lolos && !p.perbaikan) : !b.lolos && !b.perbaikan && !b.ditolak;
+
+function BatchTab({ data, canCreate, canRepair, canArchive, onCreate, onRepair, onArchive }) {
   const [filter, setFilter] = useState('aktif');
   const rows = data.filter((b) => (filter === 'semua' ? true : filter === 'aktif' ? b.status !== 'selesai' : b.status === 'selesai'));
   const pager = useLocalPage(rows, { limit: 10, resetKey: filter });
@@ -400,7 +405,7 @@ function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
                 <th className="num">Lolos</th>
                 <th className="num">Ditolak</th>
                 <th>Status</th>
-                {canRepair && <th className="w-0" />}
+                {(canRepair || canArchive) && <th className="w-0" />}
               </tr>
             </thead>
             <tbody>
@@ -433,13 +438,20 @@ function BatchTab({ data, canCreate, canRepair, onCreate, onRepair }) {
                   <td>
                     <BatchStatus status={b.status} />
                   </td>
-                  {canRepair && (
+                  {(canRepair || canArchive) && (
                     <td>
-                      {b.perbaikan > 0 && !b.usesStages && (
-                        <Button size="sm" variant="secondary" onClick={() => onRepair(b)}>
-                          <Wrench className="size-3.5" aria-hidden="true" /> Selesai diperbaiki
-                        </Button>
-                      )}
+                      <div className="flex justify-end gap-1.5">
+                        {canRepair && b.perbaikan > 0 && !b.usesStages && (
+                          <Button size="sm" variant="secondary" onClick={() => onRepair(b)}>
+                            <Wrench className="size-3.5" aria-hidden="true" /> Selesai diperbaiki
+                          </Button>
+                        )}
+                        {canArchive && belumDiperiksa(b) && (
+                          <Button size="sm" variant="dangerGhost" onClick={() => onArchive(b)} title="Batalkan batch (belum diperiksa QC)">
+                            <Ban className="size-3.5" aria-hidden="true" /> Batalkan
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -531,9 +543,23 @@ export default function Produksi() {
                 data={batches}
                 canCreate={canCreate}
                 canRepair={canRepair}
+                canArchive={can('batch.archive')}
                 onCreate={() => setModal({ type: 'batch' })}
                 onRepair={(batch) => setModal({ type: 'repair', batch })}
+                onArchive={(batch) => setModal({ type: 'arsip-batch', batch })}
               />
+              {modal?.type === 'arsip-batch' && (
+                <ArsipkanDialog
+                  jenis="batch"
+                  id={modal.batch.id}
+                  judul={`batch ${modal.batch.no}`}
+                  keterangan={`${modal.batch.nama} ${modal.batch.ukuran} · ${angka(modal.batch.qty)} pcs`}
+                  labelAksi="Batalkan"
+                  catatan="Batch dikeluarkan dari daftar dan antrean QC. Stok tidak berubah karena batch ini belum diperiksa."
+                  onClose={close}
+                  onDone={() => saved(production.reload)}
+                />
+              )}
               {modal?.type === 'batch' && (
                 <BatchModal patung={patung} onClose={close} onSaved={() => saved(production.reload)} />
               )}

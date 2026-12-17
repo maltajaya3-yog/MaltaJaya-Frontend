@@ -32,11 +32,15 @@ export const PERMISSIONS = Object.freeze({
   'produksi.view': [...PENUH, INVENTORY, PRODUKSI],
   'kebutuhan.create': [...PENUH, INVENTORY],
   // Batch dicatat Produksi; Owner & Manajer juga boleh (permintaan PIC). ACC tetap oleh QC.
-  'batch.create': [...PENUH, PRODUKSI],
+  'batch.create': [...PENUH, INVENTORY, PRODUKSI],
   'batch.repair': [...PENUH, PRODUKSI],
   'qc.view': [...PENUH, QC],
   'qc.inspect': [...PENUH, QC],
   'keuangan.view': PENUH,
+  // Halaman Arsip: pulihkan, hapus permanen, dan atur masa simpan arsip.
+  'arsip.manage': PENUH,
+  // Batalkan (arsipkan) batch yang belum diperiksa QC.
+  'batch.archive': [...PENUH, PRODUKSI],
   'keuangan.edit': PENUH,
   'analisis.view': PENUH,
   // Kelola akun login semua role (tambah, ubah, hapus, reset password).
