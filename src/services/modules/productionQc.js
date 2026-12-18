@@ -179,6 +179,9 @@ export const produksiApi = {
       })),
       total: meta?.total ?? items.length,
       totalPages: Math.max(1, meta?.total_pages ?? 1),
+      // Total unit pada filter & periode aktif (semua halaman).
+      totalPerbaikan: meta?.summary?.rework_qty ?? 0,
+      totalDiperbaiki: meta?.summary?.repaired_qty ?? 0,
     };
   },
 

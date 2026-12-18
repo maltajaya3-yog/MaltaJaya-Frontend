@@ -15,6 +15,7 @@ const KELOMPOK = [
     jenis: [
       ['batch_dicatat', 'Batch dicatat'],
       ['qc_diperiksa', 'Diperiksa QC'],
+      ['perbaikan_dikirim', 'Dikirim perbaikan'],
       ['perbaikan_selesai', 'Perbaikan selesai'],
     ],
   },
@@ -99,7 +100,19 @@ export function RiwayatProduksi() {
       <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 className="text-sm font-semibold text-slate-800">Riwayat aktivitas produksi</h2>
-          <p className="text-xs text-slate-500">{labelRentang(range)}</p>
+          <p className="text-xs text-slate-500">
+            {labelRentang(range)}
+            {paged.data && (jenis === 'perbaikan_dikirim' || jenis === 'perbaikan_selesai') && (
+              <>
+                {' · '}
+                <span className="font-medium text-amber-700">
+                  {jenis === 'perbaikan_dikirim'
+                    ? `${angka(paged.data.total)} pemeriksaan · ${angka(paged.data.totalPerbaikan)} unit dikirim perbaikan`
+                    : `${angka(paged.data.total)} kejadian · ${angka(paged.data.totalDiperbaiki)} unit selesai diperbaiki`}
+                </span>
+              </>
+            )}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Select aria-label="Filter aktivitas" value={filter} onChange={(e) => pilihFilter(e.target.value)} className="h-8 w-52 py-1">
