@@ -6,6 +6,8 @@ import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import KodeBarangCombobox from '../features/nota/KodeBarangCombobox';
+import { ArsipkanDialog } from '../features/arsip/ArsipkanDialog';
+import { TokoCombobox } from '../features/nota/TokoCombobox';
 import { useResource } from '../hooks/useResource';
 import { api } from '../services/api';
 import { todayISO } from '../lib/date';
@@ -29,9 +31,13 @@ import {
 let lineSeq = 0;
 const newLine = () => ({ key: ++lineSeq, kode: '', qty: '' });
 
-function TokoBaruModal({ onClose, onCreated }) {
+/** Tambah toko rekanan, atau ubah toko bila `initial` diberikan. */
+function TokoModal({ initial, onClose, onSaved }) {
   const toast = useToast();
-  const [form, setForm] = useState({ kode: '', nama: '', kota: '', telepon: '' });
+  const isEdit = Boolean(initial);
+  const [form, setForm] = useState(() =>
+    isEdit ? { kode: initial.kode, nama: initial.nama, kota: initial.kota ?? '', telepon: initial.telepon ?? '' } : { kode: '', nama: '', kota: '', telepon: '' },
+  );
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -47,10 +53,13 @@ function TokoBaruModal({ onClose, onCreated }) {
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
-      const toko = await toast.promise(api.toko.create(form), { loading: 'Menyimpan toko…', success: 'Toko rekanan ditambahkan.' });
-      onCreated(toko);
+      const toko = await toast.promise(isEdit ? api.toko.update(initial.id, form) : api.toko.create(form), {
+        loading: 'Menyimpan toko…',
+        success: isEdit ? 'Data toko diperbarui.' : 'Toko rekanan ditambahkan.',
+      });
+      onSaved(toko);
     } catch (err) {
-      if (err.details?.field) setErrors({ [err.details.field]: err.message });
+      if (err.details?.code === 'DUPLICATE_CODE') setErrors({ kode: err.message });
     } finally {
       setSaving(false);
     }
@@ -61,14 +70,14 @@ function TokoBaruModal({ onClose, onCreated }) {
       open
       onClose={onClose}
       size="sm"
-      title="Tambah toko rekanan"
+      title={isEdit ? `Ubah toko ${initial.kode}` : 'Tambah toko rekanan'}
       footer={
         <>
           <Button variant="secondary" data-cancel onClick={onClose}>
             Batal
           </Button>
           <Button type="submit" form="toko-form" loading={saving}>
-            Simpan toko
+            {isEdit ? 'Simpan perubahan' : 'Simpan toko'}
           </Button>
         </>
       }
@@ -110,7 +119,8 @@ function NotaForm({ patung, tokoAwal }) {
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const lastRequest = useRef(null);
-  const [tokoModal, setTokoModal] = useState(false);
+  const [tokoModal, setTokoModal] = useState(null); // null | { toko: null (baru) | toko (ubah) }
+  const [hapusToko, setHapusToko] = useState(null); // toko yang akan diarsipkan
   const [mengajukan, setMengajukan] = useState(false);
   const [diajukan, setDiajukan] = useState(null); // { key, nomor: [] } kekurangan yang sudah diajukan
   const kodeRefs = useRef(new Map());
@@ -303,16 +313,18 @@ function NotaForm({ patung, tokoAwal }) {
           {tipe === 'toko' ? (
             <Field label="Toko" htmlFor="n-toko" error={errors.tokoId} required className="sm:col-span-2">
               <div className="flex gap-2">
-                <Select id="n-toko" value={tokoId} onChange={(e) => pilihToko(e.target.value)} {...invalidProps('n-toko', errors.tokoId)}>
-                  <option value="">Pilih toko…</option>
-                  {toko.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.kode} — {t.nama}{t.kota ? ` · ${t.kota}` : ''}
-                    </option>
-                  ))}
-                </Select>
+                {/* Ikon hapus per toko = arsipkan (bisa dipulihkan dari menu Arsip). Hanya Owner & Manajer. */}
+                <TokoCombobox
+                  id="n-toko"
+                  toko={toko}
+                  value={tokoId}
+                  onChange={(id) => pilihToko(id)}
+                  onUbah={can('toko.create') ? (t) => setTokoModal({ toko: t }) : undefined}
+                  onHapus={can('arsip.manage') ? setHapusToko : undefined}
+                  error={errors.tokoId}
+                />
                 {can('toko.create') && (
-                  <Button variant="secondary" onClick={() => setTokoModal(true)}>
+                  <Button variant="secondary" className="shrink-0" onClick={() => setTokoModal({ toko: null })}>
                     <Plus className="size-4" aria-hidden="true" /> Toko baru
                   </Button>
                 )}
@@ -496,13 +508,34 @@ function NotaForm({ patung, tokoAwal }) {
         </Button>
       </div>
 
+      {hapusToko && (
+        <ArsipkanDialog
+          jenis="customer"
+          id={hapusToko.id}
+          judul={hapusToko.nama}
+          keterangan={hapusToko.kode}
+          labelAksi="Hapus"
+          catatan="Toko tidak muncul lagi di pilihan nota dan daftar piutang. Nota dan buku piutang lamanya tetap tersimpan, dan toko bisa dipulihkan dari menu Arsip."
+          onClose={() => setHapusToko(null)}
+          onDone={() => {
+            setToko((list) => list.filter((t) => t.id !== hapusToko.id));
+            if (tokoId === hapusToko.id) setTokoId('');
+            setHapusToko(null);
+          }}
+        />
+      )}
       {tokoModal && (
-        <TokoBaruModal
-          onClose={() => setTokoModal(false)}
-          onCreated={(t) => {
-            setToko((list) => [...list, t]);
-            pilihToko(t.id, [t]);
-            setTokoModal(false);
+        <TokoModal
+          initial={tokoModal.toko}
+          onClose={() => setTokoModal(null)}
+          onSaved={(t) => {
+            if (tokoModal.toko) {
+              setToko((list) => list.map((x) => (x.id === t.id ? t : x)));
+            } else {
+              setToko((list) => [...list, t]);
+              pilihToko(t.id, [t]);
+            }
+            setTokoModal(null);
           }}
         />
       )}
