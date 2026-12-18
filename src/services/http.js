@@ -24,7 +24,10 @@ http.interceptors.request.use((config) => {
 http.interceptors.response.use(
   // Default: kembalikan `data` saja. Dengan `{ withMeta: true }` di config request,
   // kembalikan juga `meta` paginasi: { items, meta: { page, limit, total, total_pages } }.
-  (res) => (res.config.withMeta ? { items: res.data?.data ?? [], meta: res.data?.meta ?? null } : res.data?.data),
+  (res) => {
+    if (res.config.responseType === 'blob') return res.data;
+    return res.config.withMeta ? { items: res.data?.data ?? [], meta: res.data?.meta ?? null } : res.data?.data;
+  },
   (err) => {
     if (!err.response) {
       throw new ApiError(0, 'Server tidak dapat dihubungi. Periksa koneksi atau coba lagi nanti.', { code: 'NETWORK_ERROR' });

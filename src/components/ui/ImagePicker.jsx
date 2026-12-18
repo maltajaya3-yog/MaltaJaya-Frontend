@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { cx } from '../../lib/cx';
+import { useStoredImage } from '../../hooks/useStoredImage';
 
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_IMAGE_MB = 3;
@@ -27,7 +28,9 @@ export function ImagePicker({ file, currentUrl, removed = false, onChange, error
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
 
-  const shown = preview ?? (removed ? null : currentUrl);
+  const storedPreview = useStoredImage(removed || file ? null : currentUrl);
+  const shown = preview ?? storedPreview;
+  const hasPhoto = Boolean(preview || (!removed && currentUrl));
   const message = localError || error;
 
   function pick(e) {
@@ -55,7 +58,7 @@ export function ImagePicker({ file, currentUrl, removed = false, onChange, error
             'group relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed bg-slate-50 transition-colors',
             message ? 'border-red-300' : 'border-slate-300 hover:border-brand-400 hover:bg-brand-50',
           )}
-          aria-label={shown ? 'Ganti foto' : 'Pilih foto'}
+          aria-label={hasPhoto ? 'Ganti foto' : 'Pilih foto'}
         >
           {shown ? (
             <img src={shown} alt="Pratinjau foto" className="size-full object-cover" />
@@ -67,9 +70,9 @@ export function ImagePicker({ file, currentUrl, removed = false, onChange, error
           <p>JPG, PNG, atau WebP · maks. {MAX_IMAGE_MB} MB.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => inputRef.current?.click()} className="font-medium text-brand-700 hover:underline">
-              {shown ? 'Ganti foto' : 'Pilih foto'}
+              {hasPhoto ? 'Ganti foto' : 'Pilih foto'}
             </button>
-            {shown && (
+            {hasPhoto && (
               <button type="button" onClick={clear} className="inline-flex items-center gap-1 font-medium text-red-600 hover:underline">
                 <Trash2 className="size-3" aria-hidden="true" /> Hapus
               </button>
