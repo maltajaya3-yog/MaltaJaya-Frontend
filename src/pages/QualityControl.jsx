@@ -124,7 +124,7 @@ export default function QualityControl() {
 
   return (
     <>
-      <PageHeader title="Quality Control" description="Setiap batch diperiksa di 5 proses: Cetak, Prodo, Cat, Rias, dan Plastik. Batch tetap di antrean sampai semua proses lolos; lolos Plastik menambah stok barang jadi." />
+      <PageHeader title="Quality Control" description="Setiap batch diperiksa di 5 proses: Cetak, Prodo, Cat, Rias, dan Plastik. Batch tetap di antrean sampai semua proses lolos; unit baru menambah stok barang jadi setelah lolos kelima proses." />
       <AsyncContent resource={resource}>
         {(antrean) => (
           <>
