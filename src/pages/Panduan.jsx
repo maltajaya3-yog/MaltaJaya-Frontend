@@ -59,7 +59,7 @@ const PANDUAN = {
         'Buka menu Quality Control. Setiap batch diperiksa di 5 proses: Cetak, Prodo, Cat, Rias, dan Plastik.',
         'Klik "Periksa". Untuk Cetak, Prodo, dan Cat pilih perajinnya (bisa lebih dari satu, klik "Tambah perajin") lalu isi lolos dan perbaikan masing-masing. Rias dan Plastik cukup diisi totalnya.',
         'Kekurangan tiap proses = jumlah batch − yang sudah lolos. Unit perbaikan dikirim ke Produksi dan tidak mengurangi kekurangan sampai diperiksa ulang dan lolos.',
-        'Lolos Cetak, Prodo, dan Cat dihitung untuk gaji borongan perajinnya. Lolos Plastik menambah stok barang jadi.',
+        'Lolos Cetak, Prodo, dan Cat dihitung untuk gaji borongan perajinnya. Stok barang jadi baru bertambah untuk unit yang sudah lolos kelima proses.',
         'Batch tetap di antrean sampai kelima proses lolos semua, lalu pindah ke Riwayat QC dan detailnya bisa dibuka.',
       ],
     },
