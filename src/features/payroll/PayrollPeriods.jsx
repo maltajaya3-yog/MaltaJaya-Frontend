@@ -114,14 +114,14 @@ function DetailSlipModal({ item, canEditBon, onEditBon, onClose }) {
   );
 }
 
-/** Premi kerajinan per minggu Sabtu–Jumat: hangus seminggu bila ada telat atau tidak masuk di hari kerja. */
+/** Premi kerajinan per minggu Sabtu–Jumat: hangus seminggu bila ada telat, absen, atau setengah hari di hari kerja. */
 function RincianPremi({ weeks, rate }) {
   return (
     <div className="mt-3 rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-600">
       <p className="font-medium text-slate-700">Premi per minggu (Sabtu–Jumat)</p>
       <ul className="mt-1 space-y-0.5">
         {weeks.map((week) => {
-          const alasan = [week.late && 'ada telat', week.absent_days > 0 && `tidak masuk ${angka(week.absent_days)} hari`]
+          const alasan = [week.late && 'ada telat', week.absent_days > 0 && `tidak masuk penuh ${angka(week.absent_days)} hari`]
             .filter(Boolean).join(', ');
           return (
             <li key={week.week_start} className="flex justify-between gap-3">
