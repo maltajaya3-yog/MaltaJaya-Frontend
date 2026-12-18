@@ -7,8 +7,9 @@ import { angka, tanggal } from '../../lib/format';
 import { AsyncContent, Badge, Button, Card, EmptyState, Field, Input, LocalPaged, Modal, Notice, Select, TableWrap } from '../../components/ui';
 import { api } from '../../services/api';
 
-// Sama dengan backend (CRAFT_BONUS_LATE_TOLERANCE_MINUTES): telat lebih dari ini menggugurkan premi hari itu.
-const TOLERANSI_TELAT_PREMI = 15;
+// Sama dengan backend (CRAFT_BONUS_LATE_TOLERANCE_MINUTES): telat lebih dari ini (0 = telat 1 menit pun)
+// menghanguskan premi seminggu (Sabtu–Jumat) karyawan itu.
+const TOLERANSI_TELAT_PREMI = 0;
 const dapatPremi = (entry) => entry.craft_bonus_eligible && Number(entry.work_day_credit) > 0
   && Number(entry.late_minutes) <= TOLERANSI_TELAT_PREMI;
 
@@ -104,7 +105,9 @@ function AttendanceForm({ date, employees, entry, onClose, onChanged }) {
         <div className="sm:col-span-2">
           <Notice tone="info">
             Lembur = jam × tarif lembur per jam. Potongan telat = menit × (tarif lembur per jam ÷ 60).
-            Premi kerajinan dihitung per hari masuk yang dicentang, gugur bila telat lebih dari {TOLERANSI_TELAT_PREMI} menit.
+            Premi kerajinan dihitung per minggu Sabtu–Jumat: premi per hari × hari masuk yang dicentang. Telat 1 menit,
+            tidak masuk, atau pulang lebih awal dari jam kerja studio hari itu menghanguskan premi seminggu itu (setengah hari
+            yang memang dari studio tidak menghanguskan); minggu lainnya tetap dihitung.
           </Notice>
         </div>
       </form>

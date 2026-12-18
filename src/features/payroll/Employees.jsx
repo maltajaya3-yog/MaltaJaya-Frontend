@@ -222,7 +222,7 @@ function KaryawanForm({ karyawan, onClose, onSaved }) {
             <Field label="Tarif lembur per jam (Rp)" htmlFor="kr-lembur" error={errors.tarifLembur} hint={HINT_LEMBUR}>
               <Input id="kr-lembur" type="number" inputMode="numeric" min={0} value={form.tarifLembur} onChange={set('tarifLembur')} {...invalidProps('kr-lembur', errors.tarifLembur)} />
             </Field>
-            <Field label="Premi kerajinan per hari (Rp)" htmlFor="kr-premi" error={errors.premiHarian} hint="Bonus per hari masuk yang dicentang premi dan telat maksimal 15 menit.">
+            <Field label="Premi kerajinan per hari (Rp)" htmlFor="kr-premi" error={errors.premiHarian} hint="Dibayar per minggu Sabtu–Jumat yang masuk penuh tanpa telat (6 hari = 6 × premi).">
               <Input id="kr-premi" type="number" inputMode="numeric" min={0} value={form.premiHarian} onChange={set('premiHarian')} {...invalidProps('kr-premi', errors.premiHarian)} />
             </Field>
           </div>
