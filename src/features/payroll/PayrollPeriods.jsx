@@ -109,10 +109,31 @@ function DetailSlipModal({ item, canEditBon, onEditBon, onClose }) {
           </tbody>
         </table>
       </TableWrap>
-      {!source.products && item.craft_bonus_days < Number(item.days_worked) && (
-        <p className="mt-3 text-xs text-slate-500">Premi hanya untuk hari masuk yang dicentang premi dan telat maksimal 15 menit.</p>
-      )}
+      {!source.products && source.premi_weeks?.length > 0 && <RincianPremi weeks={source.premi_weeks} rate={source.craft_bonus_rate} />}
     </Modal>
+  );
+}
+
+/** Premi kerajinan per minggu Sabtu–Jumat: hangus seminggu bila ada telat atau tidak masuk di hari kerja. */
+function RincianPremi({ weeks, rate }) {
+  return (
+    <div className="mt-3 rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-600">
+      <p className="font-medium text-slate-700">Premi per minggu (Sabtu–Jumat)</p>
+      <ul className="mt-1 space-y-0.5">
+        {weeks.map((week) => {
+          const alasan = [week.late && 'ada telat', week.absent_days > 0 && `tidak masuk ${angka(week.absent_days)} hari`]
+            .filter(Boolean).join(', ');
+          return (
+            <li key={week.week_start} className="flex justify-between gap-3">
+              <span>{tanggal(week.week_start)} – {tanggal(week.week_end)}</span>
+              <span className={alasan ? 'text-red-700' : 'text-emerald-700'}>
+                {alasan ? `Hangus (${alasan})` : `${angka(week.paid_days)} hari × ${rupiah(rate)} = ${rupiah(week.paid_days * Number(rate))}`}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
