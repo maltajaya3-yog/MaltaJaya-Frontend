@@ -1,8 +1,9 @@
 // QC per proses: Cetak, Prodo, Cat (borongan — per perajin, boleh lebih dari satu) lalu Rias dan Plastik
 // (harian — cukup total). Tiap proses harus lolos sebanyak jumlah batch; perbaikan dikirim ke Produksi > Perbaikan
-// dan tidak mengurangi kekurangan sampai diperiksa ulang dan lolos.
+// dan tidak mengurangi kekurangan sampai diperiksa ulang dan lolos. Proses berurutan: yang bisa diperiksa di suatu
+// proses dibatasi lolos proses sebelumnya (mis. Cetak lolos 50 → Prodo maks 50; Prodo diisi 40 → Cat maks 40).
 
-import { memo, useCallback, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { CheckCircle2, ClipboardCheck, Eye, Plus, Trash2, Wrench } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
@@ -60,6 +61,26 @@ const barisBaru = () => ({ key: crypto.randomUUID(), perajinId: '', lolos: '', p
 const angkaAtauNol = (v) => (v === '' ? 0 : Number(v));
 /** Semua unit yang bisa diperiksa sudah diisi lolos → perbaikan dikunci (otomatis 0). */
 const lolosPenuh = (rows, p) => rows.reduce((s, r) => s + (isIntInRange(r.lolos, 0, p.bisaDiperiksa) ? Number(r.lolos) : 0), 0) >= p.bisaDiperiksa;
+
+/**
+ * Batas tiap proses mengikuti isian form: proses ke-i hanya boleh memeriksa unit yang sudah lolos proses sebelumnya
+ * (lolos tersimpan + lolos yang sedang diisi).
+ */
+function hitungBatas(proses, baris) {
+  let lolosSebelumnya = null; // lolos proses sebelumnya setelah isian form
+  let labelSebelumnya = null;
+  return proses.map((p) => {
+    const batas = lolosSebelumnya === null ? p.target : Math.min(p.target, lolosSebelumnya);
+    const bisaDiperiksa = Math.max(0, batas - p.lolos - p.perbaikan);
+    const diisi = bisaDiperiksa > 0 ? lolosDiisi(baris[p.kode], bisaDiperiksa) : 0;
+    const hasil = { ...p, batas, bisaDiperiksa, sebelumnya: labelSebelumnya };
+    lolosSebelumnya = p.lolos + Math.min(bisaDiperiksa, diisi);
+    labelSebelumnya = p.label;
+    return hasil;
+  });
+}
+/** Jumlah lolos valid yang diisi untuk satu proses. */
+const lolosDiisi = (rows, maks) => rows.reduce((s, r) => s + (isIntInRange(r.lolos, 0, maks) ? Number(r.lolos) : 0), 0);
 
 function RingkasProses({ p }) {
   if (p.kurang === 0) {
@@ -129,7 +150,9 @@ const BarisProses = memo(function BarisProses({ p, r, i, penuh, bisaHapus, peraj
 });
 
 /** Satu proses (Cetak/Prodo/Cat/Rias/Plastik). Di-memo: mengetik di satu proses tidak menggambar ulang proses lain. */
-const ProsesFieldset = memo(function ProsesFieldset({ p, rows, catatan, error, perajin, onUbah, onTambah, onHapus, onCatatan }) {
+// `dasar` = data proses dari server (stabil); batas/bisaDiperiksa dikirim sebagai angka agar memo tetap efektif.
+const ProsesFieldset = memo(function ProsesFieldset({ dasar, batas, bisaDiperiksa, sebelumnya, rows, catatan, error, perajin, onUbah, onTambah, onHapus, onCatatan }) {
+  const p = useMemo(() => ({ ...dasar, batas, bisaDiperiksa, sebelumnya }), [dasar, batas, bisaDiperiksa, sebelumnya]);
   const tutup = p.bisaDiperiksa <= 0;
   const penuh = !tutup && lolosPenuh(rows, p);
   const adaPerbaikan = !penuh && rows.some((r) => angkaAtauNol(r.perbaikan) > 0);
@@ -143,7 +166,13 @@ const ProsesFieldset = memo(function ProsesFieldset({ p, rows, catatan, error, p
         <RingkasProses p={p} />
       </div>
       {tutup ? (
-        p.kurang > 0 && <p className="mt-2 text-xs text-amber-700">Menunggu {angka(p.perbaikan)} unit selesai diperbaiki di Produksi.</p>
+        p.kurang > 0 && (
+          <p className="mt-2 text-xs text-amber-700">
+            {p.lolos + p.perbaikan >= p.target
+              ? `Menunggu ${angka(p.perbaikan)} unit selesai diperbaiki di Produksi.`
+              : `Menunggu unit lolos ${p.sebelumnya}${p.perbaikan > 0 ? ` · ${angka(p.perbaikan)} unit sedang diperbaiki` : ''}.`}
+          </p>
+        )
       ) : (
         <div className="mt-2 space-y-2">
           {rows.map((r, i) => (
@@ -169,7 +198,10 @@ const ProsesFieldset = memo(function ProsesFieldset({ p, rows, catatan, error, p
             ) : (
               <span />
             )}
-            <span className="text-xs text-slate-500">bisa diperiksa {angka(p.bisaDiperiksa)}</span>
+            <span className="text-xs text-slate-500">
+              bisa diperiksa {angka(p.bisaDiperiksa)}
+              {p.sebelumnya && p.batas < p.target && ` · maks lolos ${p.sebelumnya} ${angka(p.batas)}`}
+            </span>
           </div>
           {adaPerbaikan && (
             <Input
@@ -195,6 +227,7 @@ function FormPemeriksaan({ data, perajin, batch, onClose, onSaved }) {
   const [catatan, setCatatan] = useState({});
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const proses = useMemo(() => hitungBatas(data.proses, baris), [data.proses, baris]);
 
   // Callback stabil (useCallback + setState fungsional) agar ProsesFieldset/BarisProses yang di-memo tidak ikut
   // digambar ulang saat proses lain diketik.
@@ -211,7 +244,7 @@ function FormPemeriksaan({ data, perajin, batch, onClose, onSaved }) {
     e.preventDefault();
     const errs = {};
     const entri = [];
-    for (const p of data.proses) {
+    for (const p of proses) {
       if (p.bisaDiperiksa <= 0) continue;
       let total = 0;
       let perbaikan = 0;
@@ -238,14 +271,16 @@ function FormPemeriksaan({ data, perajin, batch, onClose, onSaved }) {
         perbaikan += rusak;
         entri.push({ proses: p.kode, perajinId: p.borongan ? r.perajinId : null, lolos, perbaikan: rusak, catatan: rusak > 0 ? catatan[p.kode] : '' });
       }
-      if (!errs[p.kode] && total > p.bisaDiperiksa) errs[p.kode] = `Total ${total} melebihi yang bisa diperiksa (${p.bisaDiperiksa}).`;
+      if (!errs[p.kode] && total > p.bisaDiperiksa) {
+        errs[p.kode] = `Total ${total} melebihi yang bisa diperiksa (${p.bisaDiperiksa}${p.sebelumnya ? `, lolos ${p.sebelumnya} ${p.batas}` : ''}).`;
+      }
       if (!errs[p.kode] && perbaikan > 0 && !cleanText(catatan[p.kode], 200)) errs[p.kode] = 'Tulis bagian yang perlu diperbaiki.';
     }
     if (!Object.keys(errs).length && entri.length === 0) errs.umum = 'Isi hasil pemeriksaan minimal 1 unit.';
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
-    const ringkas = data.proses
+    const ringkas = proses
       .map((p) => {
         const rows = entri.filter((x) => x.proses === p.kode);
         if (!rows.length) return null;
@@ -296,14 +331,17 @@ function FormPemeriksaan({ data, perajin, batch, onClose, onSaved }) {
     >
       <form id="qc-proses-form" onSubmit={onSubmit} noValidate className="space-y-3">
         <p className="text-xs text-slate-500">
-          Isi hanya proses yang diperiksa hari ini. Cetak, Prodo, dan Cat dicatat per perajin (dasar gaji borongan). Perbaikan tidak mengurangi kekurangan sampai
-          diperiksa ulang dan lolos.
+          Isi hanya proses yang diperiksa hari ini. Proses berurutan: jumlah yang bisa diperiksa tidak lebih dari yang lolos proses sebelumnya. Cetak, Prodo, dan Cat
+          dicatat per perajin (dasar gaji borongan). Perbaikan tidak mengurangi kekurangan sampai diperiksa ulang dan lolos.
         </p>
         {errors.umum && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{errors.umum}</p>}
-        {data.proses.map((p) => (
+        {proses.map((p, i) => (
           <ProsesFieldset
             key={p.kode}
-            p={p}
+            dasar={data.proses[i]}
+            batas={p.batas}
+            bisaDiperiksa={p.bisaDiperiksa}
+            sebelumnya={p.sebelumnya}
             rows={baris[p.kode]}
             catatan={catatan[p.kode] ?? ''}
             error={errors[p.kode]}
