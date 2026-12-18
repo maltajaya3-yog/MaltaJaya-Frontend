@@ -106,7 +106,8 @@ function AttendanceForm({ date, employees, entry, onClose, onChanged }) {
           <Notice tone="info">
             Lembur = jam × tarif lembur per jam. Potongan telat = menit × (tarif lembur per jam ÷ 60).
             Premi kerajinan dihitung per minggu Sabtu–Jumat: premi per hari × hari masuk yang dicentang. Telat 1 menit,
-            tidak masuk, atau masuk setengah hari di hari kerja menghanguskan premi seminggu itu; minggu lainnya tetap dihitung.
+            tidak masuk, atau pulang lebih awal dari jam kerja studio hari itu menghanguskan premi seminggu itu (setengah hari
+            yang memang dari studio tidak menghanguskan); minggu lainnya tetap dihitung.
           </Notice>
         </div>
       </form>

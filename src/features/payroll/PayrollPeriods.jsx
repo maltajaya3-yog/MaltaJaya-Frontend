@@ -114,7 +114,7 @@ function DetailSlipModal({ item, canEditBon, onEditBon, onClose }) {
   );
 }
 
-/** Premi kerajinan per minggu Sabtu–Jumat: hangus seminggu bila ada telat, absen, atau setengah hari di hari kerja. */
+/** Premi kerajinan per minggu Sabtu–Jumat: hangus seminggu bila ada telat, absen, atau pulang lebih awal dari jam kerja studio. */
 function RincianPremi({ weeks, rate }) {
   return (
     <div className="mt-3 rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-600">
