@@ -46,6 +46,11 @@ export const tokoApi = {
   async create({ kode, nama, kota, telepon }) {
     return toToko(await http.post('/customers', { customer_code: kode.trim(), name: nama.trim(), city: kota.trim(), phone: telepon.trim() || null }));
   },
+
+  async update(id, { kode, nama, kota, telepon }) {
+    const body = { customer_code: kode.trim(), name: nama.trim(), city: kota.trim(), phone: telepon.trim() || null };
+    return toToko(await http.patch(`/customers/${encodeURIComponent(id)}`, body));
+  },
 };
 
 export const notaApi = {

@@ -27,8 +27,11 @@ export function invalidProps(id, error) {
   return error ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` } : {};
 }
 
-export function Input({ className, ...rest }) {
-  return <input className={cx('input', className)} {...rest} />;
+// Batas bawaan isian teks: semua field dibatasi 255 karakter kecuali diberi `maxLength` sendiri (yang lebih kecil).
+export const MAX_TEXT_LENGTH = 255;
+
+export function Input({ className, maxLength = MAX_TEXT_LENGTH, ...rest }) {
+  return <input className={cx('input', className)} maxLength={maxLength} {...rest} />;
 }
 
 export function Select({ className, children, ...rest }) {
@@ -39,6 +42,6 @@ export function Select({ className, children, ...rest }) {
   );
 }
 
-export function Textarea({ className, ...rest }) {
-  return <textarea className={cx('input min-h-20', className)} {...rest} />;
+export function Textarea({ className, maxLength = MAX_TEXT_LENGTH, ...rest }) {
+  return <textarea className={cx('input min-h-20', className)} maxLength={maxLength} {...rest} />;
 }

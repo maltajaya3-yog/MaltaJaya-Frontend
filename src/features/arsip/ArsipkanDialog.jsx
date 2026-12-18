@@ -17,6 +17,7 @@ export function ArsipkanDialog({ jenis, id, judul, keterangan, catatan, labelAks
 
   async function onSubmit(e) {
     e.preventDefault();
+    e.stopPropagation(); // dialog bisa dibuka dari dalam form lain (mis. form nota)
     if (saving) return;
     if (cleanText(alasan, 200).length < 3) {
       setError('Alasan wajib diisi (min. 3 huruf) agar bisa ditelusuri.');
@@ -26,7 +27,7 @@ export function ArsipkanDialog({ jenis, id, judul, keterangan, catatan, labelAks
     try {
       await toast.promise(api.arsip.arsipkan(jenis, id, alasan), {
         loading: 'Mengarsipkan…',
-        success: `${judul} ${labelAksi === 'Batalkan' ? 'dibatalkan' : 'diarsipkan'}.`,
+        success: `${judul} ${{ Batalkan: 'dibatalkan', Hapus: 'dihapus' }[labelAksi] ?? 'diarsipkan'}.`,
       });
       onDone();
     } catch {
