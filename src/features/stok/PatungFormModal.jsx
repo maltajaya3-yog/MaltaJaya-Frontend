@@ -1,10 +1,18 @@
 import { useState } from 'react';
+import { useResource } from '../../hooks/useResource';
+import { KategoriCombobox } from '../kas/KategoriCombobox';
 import { Sparkles } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../services/api';
 import { cleanText, isIntInRange, KODE_PATTERN, MAX_RUPIAH } from '../../lib/validate';
 import { rupiah } from '../../lib/format';
 import { Button, Field, ImagePicker, Input, invalidProps, Modal, Select } from '../../components/ui';
+
+// Dipakai selama daftar kategori dari server belum termuat.
+const KATEGORI_BAWAAN = [
+  { kode: 'patung', label: 'Patung', buatan: false },
+  { kode: 'salib', label: 'Salib', buatan: false },
+];
 
 const EMPTY_FORM = { kode: '', nama: '', kategori: 'patung', bahan: '', ukuran: '', harga: '', tarifBorongan: '0', stokAwal: '' };
 
@@ -15,6 +23,7 @@ function toForm(patung) {
 
 function validateForm(form, { isEdit, canEditRate }) {
   const e = {};
+  if (!form.kategori) e.kategori = 'Pilih kategori.';
   if (!isEdit && !KODE_PATTERN.test(form.kode.trim().toUpperCase())) e.kode = 'Mulai dengan huruf atau angka. Gunakan huruf, angka, spasi, titik, garis miring, atau tanda hubung.';
   if (!cleanText(form.nama, 80)) e.nama = 'Nama wajib diisi.';
   if (canEditRate && form.harga !== '' && !isIntInRange(form.harga, 0, MAX_RUPIAH)) e.harga = 'Isi nominal Rupiah yang valid.';
@@ -77,6 +86,8 @@ export function PatungFormModal({ initial, canEditRate, onClose, onSaved }) {
   const [foto, setFoto] = useState({ file: null, removed: false });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const kategoriRes = useResource(api.patung.kategori, []);
+  const daftarKategori = kategoriRes.data ?? KATEGORI_BAWAAN;
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -162,13 +173,21 @@ export function PatungFormModal({ initial, canEditRate, onClose, onSaved }) {
         <Field label="Kode" htmlFor="f-kode" error={errors.kode} required={!isEdit}>
           <Input id="f-kode" value={form.kode} onChange={set('kode')} disabled={isEdit} maxLength={50} placeholder="DEMO PT-120" className="font-mono uppercase" {...invalidProps('f-kode', errors.kode)} />
         </Field>
-        <Field label="Kategori" htmlFor="f-kategori" required>
-          <Select id="f-kategori" value={form.kategori} onChange={set('kategori')}>
-            <option value="patung">Patung</option>
-            <option value="salib">Salib</option>
-            <option value="perlengkapan">Perlengkapan</option>
-            <option value="lainnya">Lainnya</option>
-          </Select>
+        <Field label="Kategori" htmlFor="f-kategori" error={errors.kategori ?? errors.main_category} required>
+          <KategoriCombobox
+            id="f-kategori"
+            pilihan={daftarKategori}
+            value={form.kategori}
+            onChange={(kategori) => {
+              setForm((f) => ({ ...f, kategori }));
+              setErrors((e) => ({ ...e, kategori: undefined, main_category: undefined }));
+            }}
+            onReload={kategoriRes.reload}
+            tambah={api.patung.tambahKategori}
+            hapus={api.patung.hapusKategori}
+            contohBaru="Mis. Tempat lilin"
+            error={errors.kategori ?? errors.main_category}
+          />
         </Field>
         <Field label="Bahan" htmlFor="f-bahan">
           <Select id="f-bahan" value={form.bahan} onChange={set('bahan')}>

@@ -17,7 +17,9 @@ export default function Stok() {
   const perm = {
     canEdit: can('stok.edit'),
     canEditRate: can('tarif.edit'),
-    showPrice: can('harga.view'),
+    // Harga jual (Produksi boleh lihat); tarif borongan & nilai stok hanya Owner/Manajer & Inventory.
+    showPrice: can('hargaJual.view'),
+    showRate: can('harga.view'),
     showMutasi: can('mutasi.view'),
   };
   const requested = params.get('tab');

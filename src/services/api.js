@@ -54,14 +54,15 @@ function currentUser() {
   return s && s.expiresAt > Date.now() ? s.user : null;
 }
 
-// Field harga dibuang dari respons untuk peran tanpa izin `harga.view` (padanan field-stripping
-// `selling_price` & `piecework_rate` di backend), jadi datanya memang tidak sampai ke browser.
-const PRICE_FIELDS = new Set(['harga', 'tarifBorongan', 'tarif']);
+// Field harga dibuang dari respons untuk peran tanpa izin (padanan field-stripping `selling_price`
+// & `piecework_rate` di backend), jadi datanya memang tidak sampai ke browser.
+// Harga jual butuh `hargaJual.view`; tarif borongan butuh `harga.view`.
+const RATE_FIELDS = ['tarifBorongan', 'tarif'];
 
-function stripPrices(value) {
-  if (Array.isArray(value)) return value.map(stripPrices);
+function stripPrices(value, fields) {
+  if (Array.isArray(value)) return value.map((v) => stripPrices(v, fields));
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).filter(([k]) => !PRICE_FIELDS.has(k)).map(([k, v]) => [k, stripPrices(v)]));
+    return Object.fromEntries(Object.entries(value).filter(([k]) => !fields.has(k)).map(([k, v]) => [k, stripPrices(v, fields)]));
   }
   return value;
 }
@@ -69,7 +70,9 @@ function stripPrices(value) {
 async function call(permission, handler, opts) {
   const result = await callRaw(permission, handler, opts);
   const user = currentUser();
-  return user && !can(user.role, 'harga.view') ? stripPrices(result) : result;
+  if (!user) return result;
+  const fields = new Set([...(can(user.role, 'harga.view') ? [] : RATE_FIELDS), ...(can(user.role, 'hargaJual.view') ? [] : ['harga'])]);
+  return fields.size ? stripPrices(result, fields) : result;
 }
 
 async function callRaw(permission, handler, { write = false } = {}) {
