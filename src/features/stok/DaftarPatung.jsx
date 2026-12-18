@@ -18,7 +18,7 @@ const VIEWS = [
 ];
 
 /**
- * Daftar patung + semua aksi CRUD. `perm` = { canEdit, canEditRate, showPrice, showMutasi }.
+ * Daftar patung + semua aksi CRUD. `perm` = { canEdit, canEditRate, showPrice, showRate, showMutasi }.
  * Hanya satu dialog yang terbuka dalam satu waktu (state `dialog`).
  */
 export function DaftarPatung({ perm }) {
@@ -27,13 +27,18 @@ export function DaftarPatung({ perm }) {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(24);
   const query = useDebounced(q.trim());
+  const kategoriRes = useResource(api.patung.kategori, []);
   const resource = useResource(() => api.patung.listPage({ q: query, kategori, page, limit }), [query, kategori, page, limit]);
   const [view, setView] = useState('kartu');
   const [dialog, setDialog] = useState(null); // { type: 'form' | 'adjust' | 'delete', patung? }
 
-  const close = () => setDialog(null);
-  const closeAndReload = () => {
+  // Kategori bisa ditambah/dihapus dari form patung, jadi daftar filter ikut dimuat ulang saat dialog ditutup.
+  const close = () => {
     setDialog(null);
+    kategoriRes.reload();
+  };
+  const closeAndReload = () => {
+    close();
     resource.reload();
   };
   const on = {
@@ -53,10 +58,9 @@ export function DaftarPatung({ perm }) {
         <div className="flex flex-wrap gap-2">
           <Select aria-label="Kategori barang" value={kategori} onChange={(e) => { setKategori(e.target.value); setPage(1); }} className="w-auto">
             <option value="">Semua kategori</option>
-            <option value="patung">Patung</option>
-            <option value="salib">Salib</option>
-            <option value="perlengkapan">Perlengkapan</option>
-            <option value="lainnya">Lainnya</option>
+            {(kategoriRes.data ?? []).map((k) => (
+              <option key={k.kode} value={k.kode}>{k.label}</option>
+            ))}
           </Select>
           <div className="inline-flex rounded-lg border border-slate-200/80 bg-white p-0.5" role="group" aria-label="Pilih tampilan">
             {VIEWS.map(({ value, label, icon: Icon }) => (
@@ -116,7 +120,7 @@ export function DaftarPatung({ perm }) {
                 <span>
                   Stok terverifikasi di halaman ini: <strong className="font-semibold text-slate-900 tabular-nums">{angka(totalStok)} unit</strong>
                 </span>
-                {perm.showPrice && (
+                {perm.showRate && (
                   <span>
                     Nilai stok terverifikasi di halaman ini:{' '}
                     <strong className="font-semibold text-slate-900 tabular-nums">{priced.length ? rupiah(priced.reduce((s, p) => s + p.stok * p.harga, 0)) : '–'}</strong>

@@ -7,7 +7,7 @@ import { StokValue } from './StokValue';
 
 const ICON_BTN = 'flex size-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900';
 
-/** Kartu satu patung. `perm` = { canEdit, showPrice, showMutasi }, `on` = { edit, adjust, remove }. */
+/** Kartu satu patung. `perm` = { canEdit, showPrice, showRate, showMutasi }, `on` = { edit, adjust, remove }. */
 export function PatungCard({ patung: p, perm, on }) {
   const habis = p.saldoAwalTerverifikasi && p.stok === 0;
   return (
@@ -35,16 +35,16 @@ export function PatungCard({ patung: p, perm, on }) {
           </dd>
         </div>
         {perm.showPrice && (
-          <>
-            <div className="flex items-center justify-between px-3 py-2">
-              <dt className="text-slate-500">Harga jual</dt>
-              <dd className="font-medium tabular-nums text-slate-900">{p.harga == null ? 'Harga belum terverifikasi' : rupiah(p.harga)}</dd>
-            </div>
-            <div className="flex items-center justify-between px-3 py-2">
-              <dt className="text-slate-500">Nilai stok</dt>
-              <dd className="font-semibold tabular-nums text-slate-900">{p.harga == null || !p.saldoAwalTerverifikasi ? '–' : rupiah(p.stok * p.harga)}</dd>
-            </div>
-          </>
+          <div className="flex items-center justify-between px-3 py-2">
+            <dt className="text-slate-500">Harga jual</dt>
+            <dd className="font-medium tabular-nums text-slate-900">{p.harga == null ? 'Harga belum terverifikasi' : rupiah(p.harga)}</dd>
+          </div>
+        )}
+        {perm.showRate && (
+          <div className="flex items-center justify-between px-3 py-2">
+            <dt className="text-slate-500">Nilai stok</dt>
+            <dd className="font-semibold tabular-nums text-slate-900">{p.harga == null || !p.saldoAwalTerverifikasi ? '–' : rupiah(p.stok * p.harga)}</dd>
+          </div>
         )}
       </dl>
 

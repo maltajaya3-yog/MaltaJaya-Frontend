@@ -185,6 +185,20 @@ export const patungApi = {
     const body = { physical_qty: Number(stokFisik), reason: cleanText(alasan, 500) };
     return toPatung(await withFieldErrors(http.post(productUrl(id, '/adjust-stock'), body)));
   },
+
+  /** Kategori barang: bawaan (Patung, Salib) + buatan pengguna. Tiap item { kode, label, buatan, dipakai }. */
+  async kategori() {
+    const rows = await http.get('/products/categories');
+    return rows.map((r) => ({ kode: r.code, label: r.label, buatan: r.custom, dipakai: Boolean(r.used) }));
+  },
+
+  tambahKategori(label) {
+    return http.post('/products/categories', { label: cleanText(label, 60) });
+  },
+
+  hapusKategori(kode) {
+    return http.delete(`/products/categories/${encodeURIComponent(kode)}`);
+  },
 };
 
 export const mutasiApi = {

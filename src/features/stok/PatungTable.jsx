@@ -17,7 +17,7 @@ export function PatungTable({ rows, perm, on }) {
               <th>Nama</th>
               <th>Bahan</th>
               {perm.showPrice && <th className="num">Harga jual</th>}
-              {perm.showPrice && <th className="num">Tarif borongan</th>}
+              {perm.showRate && <th className="num">Tarif borongan</th>}
               <th className="num">Stok</th>
               {perm.canEdit && <th className="w-0" />}
             </tr>
@@ -34,7 +34,7 @@ export function PatungTable({ rows, perm, on }) {
                 </td>
                 <td className="text-slate-600">{p.bahan || '–'}</td>
                 {perm.showPrice && <td className="num">{p.harga == null ? 'Harga belum terverifikasi' : rupiah(p.harga)}</td>}
-                {perm.showPrice && <td className="num text-slate-600">{rupiah(p.tarifBorongan)}</td>}
+                {perm.showRate && <td className="num text-slate-600">{rupiah(p.tarifBorongan)}</td>}
                 <td className="num">
                   <StokValue patung={p} />
                 </td>

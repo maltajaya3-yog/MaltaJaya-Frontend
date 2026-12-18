@@ -18,8 +18,20 @@ const normalize = (text) => String(text ?? '').trim().toLowerCase();
 /**
  * pilihan: [{ kode, label, buatan, dipakai }] untuk jenis ini. value: kode terpilih.
  * onReload(): muat ulang daftar kategori (mengembalikan Promise).
+ * tambah(label) / hapus(kode): default kategori kas; halaman lain (mis. Stok) mengirim API kategorinya sendiri.
  */
-export function KategoriCombobox({ id, jenis, pilihan, value, onChange, onReload }) {
+export function KategoriCombobox({
+  id,
+  jenis,
+  pilihan,
+  value,
+  onChange,
+  onReload,
+  tambah = (label) => api.kas.tambahKategori(jenis, label),
+  hapus: hapusApi = (kode) => api.kas.hapusKategori(kode),
+  contohBaru = 'Mis. Bahan baku',
+  error: fieldError,
+}) {
   const toast = useToast();
   const selected = pilihan.find((k) => k.kode === value) ?? null;
   const [text, setText] = useState(null); // null = tampilkan label terpilih
@@ -104,7 +116,7 @@ export function KategoriCombobox({ id, jenis, pilihan, value, onChange, onReload
     }
     setBusy(true);
     try {
-      const baru = await toast.promise(api.kas.tambahKategori(jenis, label), { loading: 'Menambah kategori…', success: `Kategori "${label}" ditambahkan.` });
+      const baru = await toast.promise(tambah(label), { loading: 'Menambah kategori…', success: `Kategori "${label}" ditambahkan.` });
       await onReload();
       onChange(baru.code);
       close();
@@ -120,9 +132,9 @@ export function KategoriCombobox({ id, jenis, pilihan, value, onChange, onReload
     if (busy) return;
     setBusy(true);
     try {
-      await toast.promise(api.kas.hapusKategori(k.kode), { loading: 'Menghapus kategori…', success: `Kategori "${k.label}" dihapus.` });
+      await toast.promise(hapusApi(k.kode), { loading: 'Menghapus kategori…', success: `Kategori "${k.label}" dihapus.` });
       await onReload();
-      if (k.kode === value) onChange(pilihan.find((p) => p.kode !== k.kode)?.kode ?? 'lainnya');
+      if (k.kode === value) onChange(pilihan.find((p) => p.kode !== k.kode)?.kode ?? '');
     } catch {
       // pesan sudah tampil di toast
     } finally {
@@ -165,6 +177,7 @@ export function KategoriCombobox({ id, jenis, pilihan, value, onChange, onReload
         id={id}
         role="combobox"
         aria-autocomplete="list"
+        aria-invalid={fieldError ? true : undefined}
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-activedescendant={open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
@@ -268,7 +281,7 @@ export function KategoriCombobox({ id, jenis, pilihan, value, onChange, onReload
                   className="min-w-0 flex-1"
                   autoFocus
                   maxLength={60}
-                  placeholder="Mis. Bahan baku"
+                  placeholder={contohBaru}
                   value={nama}
                   onChange={(e) => {
                     setNama(e.target.value);

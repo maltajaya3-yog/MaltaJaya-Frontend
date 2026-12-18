@@ -22,8 +22,10 @@ export const PERMISSIONS = Object.freeze({
   'stok.view': [...PENUH, INVENTORY, PRODUKSI],
   'stok.edit': [...PENUH, INVENTORY],
   'mutasi.view': [...PENUH, INVENTORY],
-  // Harga jual & tarif borongan rahasia: Produksi dan QC tidak menerimanya sama sekali.
+  // Tarif borongan & nilai stok rahasia: Produksi dan QC tidak menerimanya sama sekali.
   'harga.view': [...PENUH, INVENTORY],
+  // Harga jual boleh dilihat Produksi di halaman Stok (hanya lihat); QC tetap tidak.
+  'hargaJual.view': [...PENUH, INVENTORY, PRODUKSI],
   // Tarif borongan menentukan gaji perajin, jadi hanya Owner & Manajer yang boleh mengubahnya.
   'tarif.edit': PENUH,
   'toko.create': [...PENUH, INVENTORY],
