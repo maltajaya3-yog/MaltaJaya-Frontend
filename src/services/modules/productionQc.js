@@ -50,7 +50,7 @@ function toTahapan({ batch, stages, events }) {
     },
     proses: stages.map((s) => ({
       kode: s.stage, label: s.label, borongan: s.borongan, target: s.target, lolos: s.passed_qty, perbaikan: s.rework_qty,
-      kurang: s.remaining_qty, bisaDiperiksa: s.available_qty,
+      kurang: s.remaining_qty, bisaDiperiksa: s.available_qty, batas: s.limit_qty ?? s.target,
       perajin: s.workers.map((w) => ({ id: w.employee_id, nama: w.employee_name, kode: w.employee_code, lolos: w.passed_qty, perbaikan: w.rework_qty })),
     })),
     kejadian: events.map((e) => ({

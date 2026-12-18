@@ -56,7 +56,7 @@ const PANDUAN = {
     {
       judul: 'Memeriksa patung',
       langkah: [
-        'Buka menu Quality Control. Setiap batch diperiksa di 5 proses: Cetak, Prodo, Cat, Rias, dan Plastik.',
+        'Buka menu Quality Control. Setiap batch diperiksa di 5 proses berurutan: Cetak, Prodo, Cat, Rias, lalu Plastik. Jumlah yang bisa diperiksa di suatu proses tidak lebih dari yang lolos di proses sebelumnya (mis. Cetak lolos 50 → Prodo maks 50; Prodo lolos 40 → Cat maks 40).',
         'Klik "Periksa". Untuk Cetak, Prodo, dan Cat pilih perajinnya (bisa lebih dari satu, klik "Tambah perajin") lalu isi lolos dan perbaikan masing-masing. Rias dan Plastik cukup diisi totalnya.',
         'Kekurangan tiap proses = jumlah batch − yang sudah lolos. Unit perbaikan dikirim ke Produksi dan tidak mengurangi kekurangan sampai diperiksa ulang dan lolos.',
         'Lolos Cetak, Prodo, dan Cat dihitung untuk gaji borongan perajinnya. Stok barang jadi baru bertambah untuk unit yang sudah lolos kelima proses.',
