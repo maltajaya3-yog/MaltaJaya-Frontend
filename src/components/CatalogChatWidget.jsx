@@ -4,8 +4,9 @@ import { waLink } from '../config/company';
 import { WhatsAppIcon } from '../features/company/primitives';
 import '../styles/company.css';
 
-const AI_CHAT_ENDPOINT =
-  import.meta.env.VITE_AI_CHAT_URL || 'http://127.0.0.1:8000/ai/v1/public/chat';
+// Chat lewat backend Express (bukan langsung ke layanan AI); backend yang meneruskan ke FastAPI.
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1').replace(/\/+$/, '');
+const AI_CHAT_ENDPOINT = `${API_BASE_URL}/public/chat`;
 
 const OPEN_EVENT = 'maltajaya:open-chat';
 
@@ -109,14 +110,14 @@ export default function CatalogChatWidget() {
         const errBody = await resp.json().catch(() => null);
         throw new Error(errBody?.error?.message || 'Asisten sedang sibuk. Silakan coba lagi sebentar lagi.');
       }
-      const data = await resp.json();
+      const data = (await resp.json())?.data ?? {};
       const botMsg = {
         id: `bot-${Date.now()}`,
         sender: 'assistant',
         text: data.answer,
         refused: Boolean(data.refused_out_of_context),
         whatsappUrl: data.whatsapp_handoff_url || null,
-        escalated: Boolean(data.escalation_analysis?.needs_owner_escalation),
+        escalated: Boolean(data.needs_owner_escalation),
       };
       setMessages((prev) => [...prev, botMsg]);
       setLiveAnnouncement(botMsg.refused ? 'Pertanyaan di luar topik layanan Maltajaya.' : 'Jawaban asisten diterima.');
@@ -125,7 +126,7 @@ export default function CatalogChatWidget() {
       let text = offline
         ? 'Asisten sedang tidak dapat dihubungi. Anda tetap bisa bertanya langsung ke admin kami lewat WhatsApp.'
         : err.message;
-      if (offline && import.meta.env.DEV) text += '\n\n(Dev: jalankan layanan MaltaJaya-AI di port 8000.)';
+      if (offline && import.meta.env.DEV) text += '\n\n(Dev: jalankan backend di port 5000 dan layanan MaltaJaya-AI di port 8000.)';
       setMessages((prev) => [
         ...prev,
         {
