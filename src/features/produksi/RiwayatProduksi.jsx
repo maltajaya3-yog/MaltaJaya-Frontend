@@ -32,6 +32,7 @@ const LABEL_JENIS = Object.fromEntries(KELOMPOK.flatMap((k) => k.jenis));
 const WARNA_JENIS = {
   batch_dicatat: 'bg-sky-50 text-sky-700 ring-sky-600/20',
   qc_diperiksa: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+  perbaikan_dikirim: 'bg-orange-50 text-orange-700 ring-orange-600/20',
   perbaikan_selesai: 'bg-amber-50 text-amber-800 ring-amber-600/20',
   kebutuhan_diajukan: 'bg-violet-50 text-violet-700 ring-violet-600/20',
   kebutuhan_dibatalkan: 'bg-red-50 text-red-700 ring-red-600/20',
@@ -46,6 +47,14 @@ function Kejadian({ jenis }) {
 }
 
 function Jumlah({ a }) {
+  // Baris "Dikirim perbaikan": yang ditonjolkan unit yang dikirim perbaikan, bukan total diperiksa.
+  if (a.jenis === 'perbaikan_dikirim')
+    return (
+      <>
+        <span className="font-medium text-amber-700">{angka(a.perbaikan)}</span>
+        <span className="block text-xs text-slate-500">dari {angka(a.qty)} diperiksa</span>
+      </>
+    );
   if (a.jenis !== 'qc_diperiksa') return <span className="font-medium">{angka(a.qty)}</span>;
   const bagian = [
     [a.lolos, 'lolos', 'text-emerald-700'],
@@ -155,7 +164,11 @@ export function RiwayatProduksi() {
                       </tr>
                     </thead>
                     <tbody>
-                      {data.rows.map((a) => (
+                      {data.rows
+                        // Filter "Dikirim perbaikan" memakai baris pemeriksaan QC yang punya unit perbaikan:
+                        // tampilkan sebagai kejadian perbaikan, bukan "Diperiksa QC".
+                        .map((a) => (jenis === 'perbaikan_dikirim' && a.jenis === 'qc_diperiksa' ? { ...a, jenis: 'perbaikan_dikirim' } : a))
+                        .map((a) => (
                         <tr key={a.id}>
                           <td className="whitespace-nowrap text-slate-700">{waktu(a.waktu)}</td>
                           <td>
