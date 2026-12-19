@@ -9,7 +9,7 @@ Prototype antarmuka **Sistem Manajemen Operasional dan Administrasi Internal Mal
 
 - Aplikasi demonstrasi: [maltajaya-capstone.vercel.app](https://maltajaya-capstone.vercel.app/login).
 - Backend Capstone: `https://maltajaya-capstone-api.vercel.app/api/v1`.
-- `VITE_DS_DASHBOARD_URL=https://maltajaya-capstone-ds.streamlit.app` dan `VITE_AI_CHAT_URL=https://maltajaya-capstone-ai.vercel.app/ai/v1/public/chat`.
+- `VITE_DS_DASHBOARD_URL=https://maltajaya-capstone-ds.streamlit.app`. Widget chat katalog memanggil `${VITE_API_BASE_URL}/public/chat` di backend, jadi tidak perlu alamat layanan AI di frontend.
 - Ikuti [Panduan Deployment Capstone](https://github.com/maltajaya3-yog/MaltaJaya-Backend/blob/main/docs/deployment-capstone.md) untuk commit rilis, environment variables, Blob private, data sintetis, dan pengujian. Gunakan akun demo yang dibagikan secara internal.
 
 ## Mulai Review Fullstack
