@@ -5,11 +5,18 @@ Prototype antarmuka **Sistem Manajemen Operasional dan Administrasi Internal Mal
 
 > Repositori ini berisi data contoh sintetis. Tabel di bawah menunjukkan modul yang terhubung ke backend dan modul yang memakai data simulasi di browser.
 
+## Deployment Capstone
+
+- Aplikasi demonstrasi: [maltajaya-capstone.vercel.app](https://maltajaya-capstone.vercel.app/login).
+- Backend Capstone: `https://maltajaya-capstone-api.vercel.app/api/v1`.
+- `VITE_DS_DASHBOARD_URL=https://maltajaya-capstone-ds.streamlit.app` dan `VITE_AI_CHAT_URL=https://maltajaya-capstone-ai.vercel.app/ai/v1/public/chat`.
+- Ikuti [Panduan Deployment Capstone](https://github.com/maltajaya3-yog/MaltaJaya-Backend/blob/main/docs/deployment-capstone.md) untuk commit rilis, environment variables, Blob private, data sintetis, dan pengujian. Gunakan akun demo yang dibagikan secara internal.
+
 ## Mulai Review Fullstack
 
 Baseline perapian adalah Frontend `eaebb18` dan Backend `15fdbf8`. Pakai pasangan commit pada kedua PR review atau versi `main` yang mencakup keduanya.
 
-1. Siapkan **Node.js 22.12+**, npm, dan Docker. Ikuti setup database uji di [repo Backend](https://github.com/maltajaya3-yog/MaltaJaya-Backend) untuk migrasi sampai `008` dan seed empat akun.
+1. Siapkan **Node.js 22.12+**, npm, dan Docker. Ikuti setup database uji di [repo Backend](https://github.com/maltajaya3-yog/MaltaJaya-Backend) untuk migrasi sampai `016` dan seed empat akun.
 2. Salin `.env.example` ke `.env.local`, lalu pastikan `VITE_API_BASE_URL` mengarah ke Backend. Misalnya `http://localhost:5000/api/v1`.
 3. Jalankan `npm ci` dan `npm run dev`. Buka [halaman login](http://localhost:5173/login) dan gunakan akun yang dibuat oleh seed Backend.
 4. Ikuti [Panduan Review Fullstack](https://github.com/maltajaya3-yog/MaltaJaya-Backend/blob/main/docs/review-fullstack.md) untuk alur, hasil yang diharapkan, dan cakupan uji.
